@@ -43,7 +43,32 @@ jobs:
 
       - name: Install NSIS
         run: |
-          choco install nsis --version=3.11 -y
+          choco install nsis --version=3.10 -y --no-progress
+          $candidates = @(
+            "$env:ProgramFiles\NSIS\makensis.exe",
+            "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
+            "$env:ProgramFiles\NSIS\Bin\makensis.exe",
+            "${env:ProgramFiles(x86)}\NSIS\Bin\makensis.exe",
+            "C:\ProgramData\chocolatey\bin\makensis.exe"
+          )
+          $makensis = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $makensis) {
+            $cmd = Get-Command makensis -ErrorAction SilentlyContinue
+            if ($cmd) { $makensis = $cmd.Source }
+          }
+          if (-not $makensis) {
+            $found = Get-ChildItem -Path "C:\Program Files", "C:\Program Files (x86)", "C:\ProgramData\chocolatey" -Recurse -Filter "makensis.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $makensis = $found.FullName }
+          }
+          if (-not $makensis) {
+            Write-Error "makensis.exe was not found after installing NSIS"
+            exit 1
+          }
+          $nsisDir = Split-Path $makensis -Parent
+          Write-Host "Found makensis at: $makensis"
+          Write-Host "NSIS directory: $nsisDir"
+          echo "NSIS_EXE=$makensis" >> $env:GITHUB_ENV
+          echo $nsisDir | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
         shell: pwsh
 
       - name: Configure CMake
@@ -90,8 +115,24 @@ jobs:
             Copy-Item -Path LICENSE.txt -Destination build/release/deploy/
           }
           Set-Location build/release/deploy
+
+          $makensis = $env:NSIS_EXE
+          if (-not $makensis -or -not (Test-Path $makensis)) {
+            Write-Error "makensis.exe path is not available: $makensis"
+            exit 1
+          }
+
           # Run makensis with version and optional EXIST_LICENSE
-          makensis /DVERSION=${{ steps.version.outputs.version }} $(if ($licenseExists) { "/DEXIST_LICENSE" }) installer.nsi
+          $nsisArgs = @("/DVERSION=${{ steps.version.outputs.version }}")
+          if ($licenseExists) {
+            $nsisArgs += "/DEXIST_LICENSE"
+          }
+          $nsisArgs += "installer.nsi"
+          & $makensis @nsisArgs
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "makensis failed with exit code $LASTEXITCODE"
+            exit 1
+          }
           if (-not (Test-Path HMIS_Installer.exe)) {
             Write-Error "NSIS installer creation failed"
             exit 1

@@ -120,13 +120,39 @@ jobs:
           cd build/release/deploy
           tar -czf HMIS_${{ steps.version.outputs.version }}_Linux_x64.tar.gz HMIS-${{ steps.version.outputs.version }}-Linux-x64.AppImage
 
+      - name: Create Debian Installer
+        run: |
+          mkdir -p build/AppDir/DEBIAN
+          {
+            echo "Package: hmis"
+            echo "Version: ${{ steps.version.outputs.version }}"
+            echo "Section: utils"
+            echo "Priority: optional"
+            echo "Architecture: amd64"
+            echo "Maintainer: Yo Medical Files (U) Limited <nabiira2by2@gmail.com>"
+            echo "Depends: libc6, libstdc++6, libgl1, libxkbcommon0, libxcb-cursor0"
+            echo "Description: HMIS 105 reporting and consultation report application"
+            echo " Store patient records and generate HMIS reports."
+          } > build/AppDir/DEBIAN/control
+
+          find build/AppDir -type d -exec chmod 755 {} +
+          find build/AppDir -type f -exec chmod 644 {} +
+          chmod 755 build/AppDir/AppRun
+          if [ -d build/AppDir/usr/bin ]; then
+            find build/AppDir/usr/bin -type f -exec chmod 755 {} +
+          fi
+
+          dpkg-deb --build --root-owner-group build/AppDir \
+            build/release/deploy/HMIS_${{ steps.version.outputs.version }}_amd64.deb
+
       - name: Create Release and Upload Assets
         uses: softprops/action-gh-release@v1
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: HMIS v${{ steps.version.outputs.version }}
-          body: "Linux x64 AppImage for HMIS v${{ steps.version.outputs.version }}"
+          body: "Linux x64 AppImage and Debian package for HMIS v${{ steps.version.outputs.version }}"
           files: |
             build/release/deploy/HMIS_${{ steps.version.outputs.version }}_Linux_x64.tar.gz
+            build/release/deploy/HMIS_${{ steps.version.outputs.version }}_amd64.deb
           draft: false
           prerelease: false

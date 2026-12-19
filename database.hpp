@@ -27,6 +27,25 @@ struct NewHMISData {
     int year;
 };
 
+struct ReferralRow {
+    int id = 0;
+    QString ageCategory;
+    QString sex;
+    QString referredTo;
+    int month = 0;
+    int year  = 0;
+};
+
+using ReferralData = QList<ReferralRow>;
+
+struct NewReferralData {
+    QString ageCategory;
+    QString sex;
+    QString referredTo;
+    int month = 0;
+    int year  = 0;
+};
+
 struct Diagnosis {
     int id;
     QString name;
@@ -50,6 +69,9 @@ public:
     // Create the tables. If an error occurs, it will throw a runtime exception.
     void createSchema();
 
+    // Merge case/whitespace/spelling duplicate diagnoses and update HMIS references.
+    bool cleanupDuplicateDiagnoses();
+
     QString getLastError();
 
     // Fetch data for a given month and year.
@@ -66,6 +88,11 @@ public:
 
     // Latest Ip Number
     QString nextIPNumber(int year, int month);
+
+    // Referrals
+    bool saveNewReferral(const NewReferralData& data);
+    ReferralData fetchReferrals(int year, int month);
+    int latestRecordedMonth(int year, int maxMonth);
 
     // Working with diagnoses
     // =================================

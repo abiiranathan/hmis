@@ -31,11 +31,17 @@ class MainWindow;
 }
 QT_END_NAMESPACE
 
+class ConsultationReportWidget;
+class PeriodReportWidget;
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
     Ui::MainWindow* ui;
     Database db;
+    ConsultationReportWidget* consultationReport = nullptr;
+    PeriodReportWidget* biAnnualReport           = nullptr;
+    PeriodReportWidget* annualReport             = nullptr;
     QList<Diagnosis> diagnoses;
     QStringList diagnosisNames;
 
@@ -54,7 +60,10 @@ class MainWindow : public QMainWindow {
     void initializeTableWidget(QTableWidget* w, int rowCount);
     void populateAttendances(int year, int month);
     void populateDiagnoses(int year, int month);
+    void populateReferrals(int year, int month);
+    void refreshReports();
     void connectSignals();
+    void updateMonthNavigation();
 
     // Initialialize the UI
     void initUI();
@@ -71,15 +80,19 @@ public:
 private slots:
     void onResetForm();
     void onSave();
+    void onSaveReferral();
     void diagnosisQueryChanged(const QString& query);
     void addToSelectedDiagnoses(QListWidgetItem* item);
     void removeFromSelectedDiagnoses(QListWidgetItem* item);
     void onDateChanged(const QDate& date);
+    void onPreviousMonth();
+    void onNextMonth();
     void onToggleSidebar(bool toggled);
     void onViewRegister();
     void onExit();
     void toggleHideEmptyHiagnoses(Qt::CheckState state);
     void filterVisibleDiagnoses(const QString& query);
+    void applyDiagnosisTableFilters();
     void onViewDiagnoses();
     void onAddDiagnosis();
 };

@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QFontDatabase>
 #include <QMessageBox>
 #include <QStandardPaths>
 #include "mainwindow.hpp"
@@ -115,7 +116,7 @@ static void setPallete(QApplication& app) {
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("HMIS");
-    app.setApplicationVersion("1.0.0");
+    app.setApplicationVersion("2.4.6");
     app.setOrganizationName("Yo Medical Files (U) Limited");
     app.setOrganizationDomain("yomedicalfiles.com");
     app.setApplicationDisplayName("HMIS");
@@ -125,8 +126,27 @@ int main(int argc, char* argv[]) {
     // Initialize resources
     Q_INIT_RESOURCE(Resources);
 
-    // Set application style
+    // Set application style and compact default font.
+    // Linux keeps the system font; Windows picks the best available modern UI font.
     app.setStyle("Fusion");
+    QFont appFont = app.font();
+    appFont.setPointSize(9);
+#ifdef Q_OS_WIN
+    const QStringList preferredFonts = {
+        "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Calibri", "Arial"};
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    const QStringList availableFamilies = QFontDatabase::families();
+#else
+    const QStringList availableFamilies = QFontDatabase().families();
+#endif
+    for (const QString& family : preferredFonts) {
+        if (availableFamilies.contains(family, Qt::CaseInsensitive)) {
+            appFont.setFamily(family);
+            break;
+        }
+    }
+#endif
+    app.setFont(appFont);
 
     // Set application palette
     setPallete(app);
@@ -137,6 +157,9 @@ int main(int argc, char* argv[]) {
         // Supported drivers: sqlite3, postgresql, mysql
         db.Connect(loadConnOptions());
         db.createSchema();
+        if (!db.cleanupDuplicateDiagnoses()) {
+            qWarning() << "Unable to clean duplicate diagnoses";
+        }
     } catch (const std::runtime_error& e) {
         QMessageBox::critical(nullptr, "Database Connection", e.what());
         return EXIT_FAILURE;

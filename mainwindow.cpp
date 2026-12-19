@@ -2,11 +2,18 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QFileDialog>
+#include <QInputDialog>
+#include <QLabel>
+#include <QMap>
 #include <QMessageBox>
+#include <QTabWidget>
+#include <QVBoxLayout>
 
 #include "./ui_mainwindow.h"
 
+#include "consultationreport.hpp"
 #include "mainwindow.hpp"
+#include "periodreports.hpp"
 #include "register.hpp"
 
 MainWindow::MainWindow(Database& conn, QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow), db(conn) {
@@ -14,6 +21,34 @@ MainWindow::MainWindow(Database& conn, QWidget* parent) : QMainWindow(parent), u
     setWindowIcon(QIcon(":/favicon.ico"));
     setWindowTitle("HMIS 105");
     menuBar()->hide();
+
+    // Compact status bar.
+    ui->statusbar->setFixedHeight(18);
+    QFont statusFont = ui->statusbar->font();
+    statusFont.setPointSize(8);
+    ui->statusbar->setFont(statusFont);
+    ui->statusbar->setStyleSheet(
+        "QStatusBar { padding: 0px; margin: 0px; } QStatusBar::item { border: none; }");
+    ui->statusbar->setSizeGripEnabled(false);
+
+    // Redesign the main window as two tabs: HMIS 105 report and Consultation report.
+    auto* tabs = new QTabWidget(this);
+    ui->gridLayout->removeWidget(ui->frame);
+    auto* hmisTab    = new QWidget(tabs);
+    auto* hmisLayout = new QVBoxLayout(hmisTab);
+    hmisLayout->setContentsMargins(0, 0, 0, 0);
+    hmisLayout->addWidget(ui->frame);
+    tabs->addTab(hmisTab, "HMIS 105 Report");
+
+    consultationReport = new ConsultationReportWidget(db, tabs);
+    tabs->addTab(consultationReport, "Consultation Report");
+
+    biAnnualReport = new PeriodReportWidget(db, PeriodReportWidget::Mode::Biannual, tabs);
+    tabs->addTab(biAnnualReport, "Bi-Annual Report");
+
+    annualReport = new PeriodReportWidget(db, PeriodReportWidget::Mode::Annual, tabs);
+    tabs->addTab(annualReport, "Annual Report");
+    setCentralWidget(tabs);
 
     // Setup signals and slots
     connectSignals();
@@ -26,6 +61,7 @@ MainWindow::MainWindow(Database& conn, QWidget* parent) : QMainWindow(parent), u
     QDate date = QDate().currentDate();
     ui->dateEdit->setDate(date);
     ui->dateEdit->setMaximumDate(QDate::currentDate());
+    updateMonthNavigation();
 }
 
 // Destructor
@@ -120,18 +156,26 @@ void MainWindow::initUI() {
 
     initializeTableWidget(ui->tableAttendances, 2);
     ui->tableAttendances->setStyleSheet(
-        "QHeaderView::section {font-size:12px; } "
+        "QHeaderView::section {font-size:10px; } "
         "QHeaderView::section:nth-of-type(odd) { "
         "background-color: beige; color:purple; }");
-    ui->tableAttendances->setMaximumHeight(85);
+    ui->tableAttendances->setMaximumHeight(70);
+
+    initializeTableWidget(ui->tableReferrals, 0);
+    ui->tableReferrals->setStyleSheet(
+        "QHeaderView::section {font-size:10px; } "
+        "QHeaderView::section:nth-of-type(odd) { "
+        "background-color: beige; color:purple; }");
+    ui->tableReferrals->verticalHeader()->setDefaultSectionSize(22);
+    ui->tableReferrals->setMaximumHeight(72);
 
     initializeTableWidget(ui->tableDiagnoses, (int)diagnosisNames.size());
     ui->tableDiagnoses->setStyleSheet(
-        "QHeaderView::section {font-size:14px;background-color: white; "
+        "QHeaderView::section {font-size:10px;background-color: white; "
         "color:black; } ");
 
     QHeaderView* horizontal_header = ui->tableDiagnoses->horizontalHeader();
-    horizontal_header->setStyleSheet("QHeaderView::section {font-size:11px; background-color: beige; color:purple;}");
+    horizontal_header->setStyleSheet("QHeaderView::section {font-size:9px; background-color: beige; color:purple;}");
 
     // create vetical header labels for attendances
     QStringList vHeaders = {"NEW ATTENDANCE", "RE-ATTENDANCE"};
@@ -142,6 +186,16 @@ void MainWindow::initUI() {
 
     // Set current age category
     ui->comboBoxCategory->setCurrentText(TWENTY_YEARS_AND_ABOVE);
+    ui->comboBoxReferralCategory->setCurrentText(TWENTY_YEARS_AND_ABOVE);
+    ui->comboBoxReferralSex->setCurrentText(FEMALE);
+
+    // Form labels in the sidebar need to be more compact than the default.
+    QFont sidebarLabelFont = font();
+    sidebarLabelFont.setPointSize(8);
+    const QList<QLabel*> sidebarLabels = ui->sidebar->findChildren<QLabel*>();
+    for (QLabel* label : sidebarLabels) {
+        label->setFont(sidebarLabelFont);
+    }
 }
 
 void MainWindow::connectSignals() {
@@ -153,10 +207,13 @@ void MainWindow::connectSignals() {
     connect(ui->lineEdit, &QLineEdit::textChanged, this, &MainWindow::diagnosisQueryChanged);
 
     connect(ui->dateEdit, &QDateEdit::dateChanged, this, &MainWindow::onDateChanged);
+    connect(ui->btnPrevMonth, &QPushButton::clicked, this, &MainWindow::onPreviousMonth);
+    connect(ui->btnNextMonth, &QPushButton::clicked, this, &MainWindow::onNextMonth);
 
     // Connect form buttons
     connect(ui->btnSave, &QPushButton::clicked, this, &MainWindow::onSave);
     connect(ui->btnReset, &QPushButton::clicked, this, &MainWindow::onResetForm);
+    connect(ui->btnSaveReferral, &QPushButton::clicked, this, &MainWindow::onSaveReferral);
 
     // Connect menu actions
     connect(ui->actionExit, &QAction::triggered, this, &MainWindow::onExit);
@@ -194,31 +251,36 @@ void MainWindow::filterDiagnoses(const QString& query) {
     ui->listWidgetAllDiagnoses->addItems(matchingDiagnoses);
 }
 
-void MainWindow::toggleHideEmptyHiagnoses(Qt::CheckState state) {
-    QAbstractItemModel* model = ui->tableDiagnoses->model();
-    int columnCount           = model->columnCount();
-    int rowCount              = model->rowCount();
+void MainWindow::applyDiagnosisTableFilters() {
+    const QString query        = ui->txtFilter->text().trimmed();
+    const bool hideEmpty       = ui->checkHideEmpty->isChecked();
+    const int rowCount         = ui->tableDiagnoses->rowCount();
+    const int columnCount      = ui->tableDiagnoses->columnCount();
+    QAbstractItemModel* model  = ui->tableDiagnoses->model();
 
     for (int row = 0; row < rowCount; ++row) {
+        QTableWidgetItem* headerItem = ui->tableDiagnoses->verticalHeaderItem(row);
+        const QString name = headerItem != nullptr ? headerItem->text().trimmed() : QString();
+        const bool matchesSearch = query.isEmpty() || name.contains(query, Qt::CaseInsensitive);
+
         bool isRowEmpty = true;
-        for (int col = 0; col < columnCount; ++col) {
-            QModelIndex index = model->index(row, col);  // Get the index for the current cell
-            QVariant data     = model->data(index);      // Get the data in the cell
-
-            if (data.toInt() != 0) {  // Check if the data is not zero
-                isRowEmpty = false;
-                break;
+        if (hideEmpty && matchesSearch) {
+            for (int col = 0; col < columnCount; ++col) {
+                QModelIndex index = model->index(row, col);
+                if (model->data(index).toInt() != 0) {
+                    isRowEmpty = false;
+                    break;
+                }
             }
         }
 
-        if (state == Qt::Checked) {
-            if (isRowEmpty) {
-                ui->tableDiagnoses->setRowHidden(row, true);
-            }
-        } else {
-            ui->tableDiagnoses->setRowHidden(row, false);
-        }
+        const bool hidden = !matchesSearch || (hideEmpty && isRowEmpty);
+        ui->tableDiagnoses->setRowHidden(row, hidden);
     }
+}
+
+void MainWindow::toggleHideEmptyHiagnoses(Qt::CheckState /*state*/) {
+    applyDiagnosisTableFilters();
 }
 
 void MainWindow::onResetForm() {
@@ -275,6 +337,7 @@ void MainWindow::onSave() {
 
         // Refresh the diagnoses tableWidget
         populateDiagnoses(selectedDate.year(), selectedDate.month());
+        refreshReports();
 
         // Show status message
         statusBar()->showMessage("Record inserted successfully", 5000);
@@ -300,18 +363,11 @@ void MainWindow::initializeTableWidget(QTableWidget* w, int rowCount) {
     w->setHorizontalHeaderLabels(diagnosisTableHeaders);
 
     QHeaderView* horizontalHeader = w->horizontalHeader();
-    horizontalHeader->setSectionResizeMode(0, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(1, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(2, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(3, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(4, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(5, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(6, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(7, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(8, QHeaderView::Stretch);
-    horizontalHeader->setSectionResizeMode(9, QHeaderView::Stretch);
+    for (int col = 0; col < w->columnCount(); ++col) {
+        horizontalHeader->setSectionResizeMode(col, QHeaderView::Stretch);
+    }
 
-    horizontalHeader->setStyleSheet("font-family: Arial; font-size: 12px; background-color: lightgray;");
+    horizontalHeader->setStyleSheet("font-family: Arial; font-size: 10px; background-color: lightgray;");
 
     w->setEditTriggers(QAbstractItemView::NoEditTriggers);  // Disable cell editing
     w->setAlternatingRowColors(true);
@@ -327,7 +383,7 @@ void MainWindow::populateAttendances(int year, int month) {
 
     // Update counts per category and sex
     for (HMISRow& row : rows) {
-        map[row.newAttendance][row.ageCategory][row.sex]++;
+        map[row.newAttendance][hmis105AgeCategory(row.ageCategory)][row.sex]++;
     }
 
     // Attendances table has only two rows
@@ -358,7 +414,7 @@ void MainWindow::setAttendenceTableItem(int row, int column, int number) {
     if (number > 0) {
         QTableWidgetItem* item = ui->tableAttendances->item(row, column);
         if (item != nullptr) {
-            item->setFont(QFont("Arial", 12, QFont::Bold));
+            item->setFont(QFont("Arial", 9, QFont::Bold));
         }
     }
 }
@@ -368,7 +424,7 @@ void MainWindow::setDiagnosisTableItem(int row, int column, int number) {
     if (number > 0) {
         QTableWidgetItem* item = ui->tableDiagnoses->item(row, column);
         if (item != nullptr) {
-            item->setFont(QFont("Arial", 12, QFont::Bold));
+            item->setFont(QFont("Arial", 9, QFont::Bold));
         }
     }
 }
@@ -380,9 +436,10 @@ void MainWindow::populateDiagnoses(int year, int month) {
     auto map = diagnosisStats;
 
     for (HMISRow& row : rows) {
+        const QString ageCategory = hmis105AgeCategory(row.ageCategory);
         for (QString& dx : row.diagnoses) {
             // This will insert missing diagnoses as per std::unordered_map.
-            map[dx][row.ageCategory][row.sex]++;
+            map[dx][ageCategory][row.sex]++;
         }
     }
 
@@ -408,6 +465,104 @@ void MainWindow::populateDiagnoses(int year, int month) {
         setDiagnosisTableItem(row, 8, map[dx][TWENTY_YEARS_AND_ABOVE][MALE]);
         setDiagnosisTableItem(row, 9, map[dx][TWENTY_YEARS_AND_ABOVE][FEMALE]);
     }
+
+    applyDiagnosisTableFilters();
+}
+
+void MainWindow::onSaveReferral() {
+    const QString referredTo = ui->lineEditReferredTo->text().trimmed();
+    if (referredTo.isEmpty()) {
+        QMessageBox::warning(this, "Referral", "Please enter where the patient is referred to.");
+        return;
+    }
+
+    const QDate selectedDate = ui->dateEdit->date();
+    const NewReferralData data = {
+        .ageCategory = ui->comboBoxReferralCategory->currentText(),
+        .sex         = ui->comboBoxReferralSex->currentText(),
+        .referredTo  = referredTo,
+        .month       = selectedDate.month(),
+        .year        = selectedDate.year(),
+    };
+
+    if (db.saveNewReferral(data)) {
+        ui->lineEditReferredTo->clear();
+        populateReferrals(selectedDate.year(), selectedDate.month());
+        refreshReports();
+        statusBar()->showMessage("Referral saved successfully", 5000);
+    } else {
+        QMessageBox::critical(this, "Insert Error", "Unable to save referral");
+    }
+}
+
+static int hmisAgeCategoryIndex(const QString& category) {
+    const QString normalized = hmis105AgeCategory(category);
+    if (normalized == "0 - 28 days") {
+        return 0;
+    }
+    if (normalized == "29 days - 4 years") {
+        return 1;
+    }
+    if (normalized == "5 - 9 years") {
+        return 2;
+    }
+    if (normalized == "10 - 19 years") {
+        return 3;
+    }
+    if (normalized == "20 years and above") {
+        return 4;
+    }
+    return -1;
+}
+
+void MainWindow::populateReferrals(int year, int month) {
+    const ReferralData referrals = db.fetchReferrals(year, month);
+    QMap<QString, std::array<int, 10>> rows;
+    for (const ReferralRow& referral : referrals) {
+        const int ageIndex = hmisAgeCategoryIndex(referral.ageCategory);
+        if (ageIndex < 0) {
+            continue;
+        }
+        int sexIndex = -1;
+        if (referral.sex.compare("Male", Qt::CaseInsensitive) == 0) {
+            sexIndex = 0;
+        } else if (referral.sex.compare("Female", Qt::CaseInsensitive) == 0) {
+            sexIndex = 1;
+        }
+        if (sexIndex < 0) {
+            continue;
+        }
+        rows[referral.referredTo.trimmed()][static_cast<std::size_t>(ageIndex * 2 + sexIndex)]++;
+    }
+
+    ui->tableReferrals->clearContents();
+    ui->tableReferrals->setRowCount(rows.size());
+    QStringList destinations;
+    int row = 0;
+    for (auto it = rows.cbegin(); it != rows.cend(); ++it, ++row) {
+        destinations << it.key();
+        for (int col = 0; col < 10; ++col) {
+            const int value = it.value()[static_cast<std::size_t>(col)];
+            auto* item      = new QTableWidgetItem(QString::number(value));
+            if (value > 0) {
+                item->setFont(QFont("Arial", 9, QFont::Bold));
+            }
+            ui->tableReferrals->setItem(row, col, item);
+        }
+    }
+    ui->tableReferrals->setVerticalHeaderLabels(destinations);
+}
+
+void MainWindow::refreshReports() {
+    if (consultationReport != nullptr) {
+        consultationReport->setPeriod(currentYear, currentMonth);
+    }
+    if (biAnnualReport != nullptr) {
+        biAnnualReport->setPeriod(currentYear, currentMonth);
+    }
+    if (annualReport != nullptr) {
+        annualReport->setPeriod(currentYear, currentMonth);
+    }
 }
 
 void MainWindow::addToSelectedDiagnoses(QListWidgetItem* item) {
@@ -428,15 +583,47 @@ void MainWindow::removeFromSelectedDiagnoses(QListWidgetItem* item) {
     delete ui->listWidgetSelected->takeItem(ui->listWidgetSelected->row(item));
 }
 
+void MainWindow::updateMonthNavigation() {
+    const QDate current  = QDate::currentDate();
+    const QDate selected = ui->dateEdit->date();
+    const bool atCurrentMonth =
+        selected.year() == current.year() && selected.month() == current.month();
+    const bool beyondCurrentMonth =
+        selected.year() > current.year() ||
+        (selected.year() == current.year() && selected.month() > current.month());
+    ui->btnNextMonth->setEnabled(!atCurrentMonth && !beyondCurrentMonth);
+}
+
+void MainWindow::onPreviousMonth() {
+    const QDate selected = ui->dateEdit->date();
+    const QDate previous = QDate(selected.year(), selected.month(), 1).addMonths(-1);
+    ui->dateEdit->setDate(previous);
+}
+
+void MainWindow::onNextMonth() {
+    const QDate selected = ui->dateEdit->date();
+    const QDate next     = QDate(selected.year(), selected.month(), 1).addMonths(1);
+    const QDate current  = QDate::currentDate();
+    if (next.year() > current.year() ||
+        (next.year() == current.year() && next.month() > current.month())) {
+        return;
+    }
+    ui->dateEdit->setDate(next);
+}
+
 void MainWindow::onDateChanged(const QDate& date) {
     currentYear  = date.year();
     currentMonth = date.month();
     populateAttendances(currentYear, currentMonth);
     populateDiagnoses(currentYear, currentMonth);
+    populateReferrals(currentYear, currentMonth);
 
     // Set the next IP for the current month
     QString nextIP = db.nextIPNumber(date.year(), date.month());
     ui->IPN->setText(nextIP);
+
+    refreshReports();
+    updateMonthNavigation();
 }
 
 void MainWindow::onToggleSidebar(bool toggled) {
@@ -469,10 +656,11 @@ void MainWindow::onViewRegister() {
     auto attendanceMap = attendanceStats;
 
     for (HMISRow& row : rows) {
+        const QString ageCategory = hmis105AgeCategory(row.ageCategory);
         for (QString& dx : row.diagnoses) {
-            dxMap[dx][row.ageCategory][row.sex]++;
+            dxMap[dx][ageCategory][row.sex]++;
         }
-        attendanceMap[row.newAttendance][row.ageCategory][row.sex]++;
+        attendanceMap[row.newAttendance][ageCategory][row.sex]++;
     }
 
     registerDialog->plotData(dxMap, attendanceMap);
@@ -482,76 +670,46 @@ void MainWindow::diagnosisQueryChanged(const QString& query) {
     filterDiagnoses(query);
 }
 
-void MainWindow::filterVisibleDiagnoses(const QString& query) {
-    // match query with vertical header(this is the diagnosis name)
-    int rowCount = ui->tableDiagnoses->rowCount();
-    for (int row = 0; row < rowCount; ++row) {
-        QTableWidgetItem* item = ui->tableDiagnoses->verticalHeaderItem(row);
-
-        if (item != nullptr) {
-            QString text = item->text().trimmed();
-            if (text.contains(query.trimmed(), Qt::CaseInsensitive)) {
-                ui->tableDiagnoses->setRowHidden(row, false);
-            } else {
-                ui->tableDiagnoses->setRowHidden(row, true);
-            }
-        }
-    }
+void MainWindow::filterVisibleDiagnoses(const QString& /*query*/) {
+    applyDiagnosisTableFilters();
 }
 
 // View all diagnoses in a modal dialog
 void MainWindow::onViewDiagnoses() {
-    auto* dialog = new QDialog(this);
-    dialog->setWindowTitle("Diagnoses");
-    dialog->setModal(true);
-    dialog->setMinimumSize(600, 400);
+    QDialog dialog(this);
+    dialog.setWindowTitle("Diagnoses");
+    dialog.setMinimumSize(600, 400);
 
-    auto* layout = new QVBoxLayout(dialog);
-    auto* list   = new QListWidget(dialog);
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* list   = new QListWidget(&dialog);
     list->addItems(diagnosisNames);
-
     layout->addWidget(list);
-    dialog->setLayout(layout);
 
-    dialog->exec();
+    dialog.exec();
 }
 
 // Open modal to add new diagnosis
 void MainWindow::onAddDiagnosis() {
-    auto* dialog = new QDialog(this);
-    dialog->setWindowTitle("Add Diagnosis");
-    dialog->setModal(true);
-    dialog->setFixedSize(400, 200);
-
-    auto* layout = new QVBoxLayout(dialog);
-    auto* line   = new QLineEdit(dialog);
-    line->setPlaceholderText("Enter diagnosis name");
-    auto* button = new QPushButton("Add", dialog);
-
-    layout->addWidget(line);
-    layout->addWidget(button);
-
-    connect(button, &QPushButton::clicked, [this, line, dialog]() {
-        QString name = line->text().trimmed();
-        if (name.isEmpty()) {
-            QMessageBox::warning(this, "Error", "Diagnosis name cannot be empty");
-            return;
-        }
-
-        if (db.diagnosisExists(name)) {
-            QMessageBox::warning(this, "Error", "Diagnosis already exists");
-            return;
-        }
-
-        if (db.insertDiagnoses(QStringList{name})) {
-            diagnosisNames << name;
-            ui->listWidgetAllDiagnoses->addItem(name);
-            dialog->accept();
-        } else {
-            QMessageBox::critical(this, "Error", "Unable to add diagnosis");
-        }
-    });
-
-    dialog->setLayout(layout);
-    dialog->exec();
+    bool accepted = false;
+    const QString name =
+        QInputDialog::getText(this, "Add Diagnosis", "Enter diagnosis name:", QLineEdit::Normal,
+                              QString(), &accepted)
+            .trimmed();
+    if (!accepted) {
+        return;
+    }
+    if (name.isEmpty()) {
+        QMessageBox::warning(this, "Error", "Diagnosis name cannot be empty");
+        return;
+    }
+    if (db.diagnosisExists(name)) {
+        QMessageBox::warning(this, "Error", "Diagnosis already exists");
+        return;
+    }
+    if (db.insertDiagnoses(QStringList{name})) {
+        diagnosisNames << name;
+        ui->listWidgetAllDiagnoses->addItem(name);
+    } else {
+        QMessageBox::critical(this, "Error", "Unable to add diagnosis");
+    }
 }

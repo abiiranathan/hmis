@@ -3,9 +3,67 @@
 
 #include <QDir>
 #include <QFileDialog>
+#include <QHash>
 #include <QMessageBox>
+#include <QSet>
+#include <QStringList>
+#include <algorithm>
 #include <exception>
 #include <utility>
+
+static QString normalizeDiagnosisName(const QString& name) {
+    // Compare case-insensitively and ignore leading/trailing or repeated whitespace.
+    return name.simplified().toCaseFolded();
+}
+
+static QString canonicalDiagnosisName(const QString& name) {
+    const QString simplified = name.simplified();
+    const QString key        = simplified.toCaseFolded();
+    static const QHash<QString, QString> aliases = {
+        {QStringLiteral("arthritis"), QStringLiteral("Arthritis")},
+        {QStringLiteral("athritis"), QStringLiteral("Arthritis")},
+        {QStringLiteral("blighted ovum"), QStringLiteral("Blighted ovum")},
+        {QStringLiteral("oblighted ovum"), QStringLiteral("Blighted ovum")},
+        {QStringLiteral("cellulitis"), QStringLiteral("Cellulitis")},
+        {QStringLiteral("cough or cold"), QStringLiteral("Cough or cold - No pneumonia")},
+        {QStringLiteral("cough or cold - no pneumonia"),
+         QStringLiteral("Cough or cold - No pneumonia")},
+        {QStringLiteral("cough or cold - no pneumonias"),
+         QStringLiteral("Cough or cold - No pneumonia")},
+        {QStringLiteral("cough or cold no-pneumonia"),
+         QStringLiteral("Cough or cold - No pneumonia")},
+        {QStringLiteral("no pneumonia"), QStringLiteral("Cough or cold - No pneumonia")},
+        {QStringLiteral("family planning"), QStringLiteral("Family Planning")},
+        {QStringLiteral("family planing"), QStringLiteral("Family Planning")},
+        {QStringLiteral("gerd"), QStringLiteral("GERD")},
+        {QStringLiteral("gurd"), QStringLiteral("GERD")},
+        {QStringLiteral("hemiplegia"), QStringLiteral("Hemiplegia")},
+        {QStringLiteral("nemiplagia"), QStringLiteral("Hemiplegia")},
+        {QStringLiteral("hookworm infestation"), QStringLiteral("Hookworm infestation")},
+        {QStringLiteral("hypocalcemia"), QStringLiteral("Hypocalcemia")},
+        {QStringLiteral("hypocalcaemia"), QStringLiteral("Hypocalcemia")},
+        {QStringLiteral("immunisation"), QStringLiteral("Immunization")},
+        {QStringLiteral("immunization"), QStringLiteral("Immunization")},
+        {QStringLiteral("malaria in pregnancy"), QStringLiteral("Malaria in Pregnancy")},
+        {QStringLiteral("menorrhagia"), QStringLiteral("Menorrhagia")},
+        {QStringLiteral("mennorrhagia"), QStringLiteral("Menorrhagia")},
+        {QStringLiteral("obstetric scan"), QStringLiteral("Obstetric Scan")},
+        {QStringLiteral("septicaemia"), QStringLiteral("Septicaemia")},
+        {QStringLiteral("severe acute malnutrition(sam)"),
+         QStringLiteral("Severe Acute Malnutrition(SAM)")},
+        {QStringLiteral("suspected malaria"), QStringLiteral("Suspected Malaria")},
+        {QStringLiteral("syphilis"), QStringLiteral("Syphilis")},
+        {QStringLiteral("syhpillis"), QStringLiteral("Syphilis")},
+        {QStringLiteral("tinea carporis"), QStringLiteral("Tinea corporis")},
+        {QStringLiteral("tinea carpitis"), QStringLiteral("Tinea corporis")},
+        {QStringLiteral("tinea corporis"), QStringLiteral("Tinea corporis")},
+    };
+    const auto it = aliases.constFind(key);
+    if (it != aliases.constEnd()) {
+        return it.value();
+    }
+    return simplified;
+}
 
 Database::Database() = default;
 
@@ -87,6 +145,128 @@ void Database::createSchema() {
     if (!query.exec(diagnosisQuery)) {
         throw std::runtime_error("Error creating table: " + query.lastError().text().toStdString());
     }
+
+    QString referralQuery =
+        "CREATE TABLE IF NOT EXISTS referrals(" + primaryKeyDef + ", " +
+        "age_category TEXT NOT NULL, " +
+        "sex TEXT CHECK(sex IN ('Male', 'Female')) NOT NULL, " +
+        "referred_to TEXT NOT NULL, month int NOT NULL, year int NOT NULL)";
+
+    if (!query.exec(referralQuery)) {
+        throw std::runtime_error("Error creating referrals table: " +
+                                 query.lastError().text().toStdString());
+    }
+}
+
+bool Database::cleanupDuplicateDiagnoses() {
+    if (!db.transaction()) {
+        qWarning() << "CleanupDiagnoses: Failed to start transaction:" << db.lastError();
+        return false;
+    }
+
+    auto rollback = [&]() {
+        db.rollback();
+        return false;
+    };
+
+    QList<QPair<int, QString>> diagnosisRows;
+    QSqlQuery query;
+    if (!query.exec("SELECT id, name FROM diagnoses ORDER BY id")) {
+        qWarning() << "CleanupDiagnoses: Failed to read diagnoses:" << query.lastError();
+        return rollback();
+    }
+    while (query.next()) {
+        diagnosisRows.append({query.value(0).toInt(), query.value(1).toString()});
+    }
+
+    QHash<QString, int> keeperByCanonical;
+    QList<int> deleteIds;
+    QList<QPair<int, QString>> renameIds;
+    for (const auto& row : diagnosisRows) {
+        const QString canonical = canonicalDiagnosisName(row.second);
+        if (!keeperByCanonical.contains(canonical)) {
+            keeperByCanonical.insert(canonical, row.first);
+            if (row.second != canonical) {
+                renameIds.append({row.first, canonical});
+            }
+        } else {
+            deleteIds.append(row.first);
+        }
+    }
+
+    QSqlQuery updateQuery;
+    if (!updateQuery.prepare("DELETE FROM diagnoses WHERE id = :id")) {
+        qWarning() << "CleanupDiagnoses: Failed to prepare delete:" << updateQuery.lastError();
+        return rollback();
+    }
+    for (const int id : deleteIds) {
+        updateQuery.bindValue(":id", id);
+        if (!updateQuery.exec()) {
+            qWarning() << "CleanupDiagnoses: Failed to delete diagnosis:" << updateQuery.lastError();
+            return rollback();
+        }
+    }
+
+    if (!updateQuery.prepare("UPDATE diagnoses SET name = :name WHERE id = :id")) {
+        qWarning() << "CleanupDiagnoses: Failed to prepare update:" << updateQuery.lastError();
+        return rollback();
+    }
+    for (const auto& rename : renameIds) {
+        updateQuery.bindValue(":name", rename.second);
+        updateQuery.bindValue(":id", rename.first);
+        if (!updateQuery.exec()) {
+            qWarning() << "CleanupDiagnoses: Failed to update diagnosis:" << updateQuery.lastError();
+            return rollback();
+        }
+    }
+
+    QList<QPair<int, QString>> hmisRows;
+    if (!query.exec("SELECT id, diagnosis FROM hmis")) {
+        qWarning() << "CleanupDiagnoses: Failed to read HMIS rows:" << query.lastError();
+        return rollback();
+    }
+    while (query.next()) {
+        hmisRows.append({query.value(0).toInt(), query.value(1).toString()});
+    }
+
+    QSqlQuery hmisUpdate;
+    if (!hmisUpdate.prepare("UPDATE hmis SET diagnosis = :diagnosis WHERE id = :id")) {
+        qWarning() << "CleanupDiagnoses: Failed to prepare HMIS update:" << hmisUpdate.lastError();
+        return rollback();
+    }
+    for (const auto& row : hmisRows) {
+        QStringList updatedDiagnoses;
+        QSet<QString> seen;
+        const QStringList parts = row.second.split("____");
+        for (const QString& part : parts) {
+            const QString canonical = canonicalDiagnosisName(part);
+            if (canonical.isEmpty()) {
+                continue;
+            }
+            const QString key = normalizeDiagnosisName(canonical);
+            if (seen.contains(key)) {
+                continue;
+            }
+            seen.insert(key);
+            updatedDiagnoses << canonical;
+        }
+        const QString updatedField = updatedDiagnoses.join("____");
+        if (updatedField == row.second) {
+            continue;
+        }
+        hmisUpdate.bindValue(":diagnosis", updatedField);
+        hmisUpdate.bindValue(":id", row.first);
+        if (!hmisUpdate.exec()) {
+            qWarning() << "CleanupDiagnoses: Failed to update HMIS row:" << hmisUpdate.lastError();
+            return rollback();
+        }
+    }
+
+    if (!db.commit()) {
+        qWarning() << "CleanupDiagnoses: Failed to commit:" << db.lastError();
+        return rollback();
+    }
+    return true;
 }
 
 QString Database::getLastError() {
@@ -235,6 +415,16 @@ bool Database::insertDiagnoses(const QStringList& diagnoses) {
         return true;
     }
 
+    QSet<QString> normalizedInputs;
+    for (const QString& diagnosis : diagnoses) {
+        const QString normalized = normalizeDiagnosisName(diagnosis);
+        if (normalized.isEmpty() || normalizedInputs.contains(normalized) ||
+            diagnosisExists(diagnosis)) {
+            return false;
+        }
+        normalizedInputs.insert(normalized);
+    }
+
     QSqlQuery query;
     // Start transaction with RAII-like scope
     struct TransactionGuard {
@@ -284,29 +474,84 @@ bool Database::insertDiagnoses(const QStringList& diagnoses) {
     return true;
 }
 
-// Check if a diagnosis with the given name exists
+// Check if a diagnosis with the given name exists, ignoring case and whitespace differences.
 bool Database::diagnosisExists(const QString& name) {
-    QSqlQuery query;
-
-    if (!query.prepare("SELECT EXISTS (SELECT 1 FROM diagnoses WHERE name = :name LIMIT 1)")) {
-        qWarning() << "Failed to prepare diagnosis exists query:" << query.lastError();
+    const QString target = normalizeDiagnosisName(name);
+    if (target.isEmpty()) {
         return false;
     }
 
-    query.bindValue(":name", name);
+    QSqlQuery query;
+    if (!query.exec("SELECT name FROM diagnoses")) {
+        qWarning() << "Failed to execute diagnosis exists query:" << query.lastError();
+        return false;
+    }
+
+    while (query.next()) {
+        if (normalizeDiagnosisName(query.value(0).toString()) == target) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Database::saveNewReferral(const NewReferralData& data) {
+    QSqlQuery query;
+    query.prepare(
+        "INSERT INTO referrals (age_category, sex, referred_to, month, year) "
+        "VALUES(:age_category, :sex, :referred_to, :month, :year)");
+    query.bindValue(":age_category", data.ageCategory);
+    query.bindValue(":sex", data.sex);
+    query.bindValue(":referred_to", data.referredTo);
+    query.bindValue(":month", data.month);
+    query.bindValue(":year", data.year);
 
     if (!query.exec()) {
-        qWarning() << "Failed to execute diagnosis exists query:" << query.lastError();
-        return false;  // Cannot determine existence due to execution error
+        qWarning() << "Database error while inserting referral:" << query.lastError().text();
+        return false;
     }
+    return true;
+}
 
-    // EXISTS query should always return exactly one row (with 0 or 1)
-    if (query.next()) {
-        return query.value(0).toBool();
+ReferralData Database::fetchReferrals(int year, int month) {
+    QSqlQuery query;
+    query.prepare("SELECT id, age_category, sex, referred_to, month, year FROM referrals "
+                  "WHERE year=:year AND month=:month ORDER BY referred_to, id");
+    query.bindValue(":year", year);
+    query.bindValue(":month", month);
+
+    ReferralData referrals;
+    if (query.exec()) {
+        while (query.next()) {
+            ReferralRow row;
+            row.id          = query.value(0).toInt();
+            row.ageCategory = query.value(1).toString();
+            row.sex         = query.value(2).toString();
+            row.referredTo  = query.value(3).toString();
+            row.month       = query.value(4).toInt();
+            row.year        = query.value(5).toInt();
+            referrals << row;
+        }
     }
+    return referrals;
+}
 
-    qWarning() << "Diagnosis exists query returned no rows (unexpected).";
-    return false;
+int Database::latestRecordedMonth(int year, int maxMonth) {
+    auto latestInTable = [&](const QString& table) {
+        QSqlQuery query;
+        query.prepare(QString("SELECT MAX(month) FROM %1 WHERE year=:year AND month<=:maxMonth")
+                          .arg(table));
+        query.bindValue(":year", year);
+        query.bindValue(":maxMonth", maxMonth);
+        if (query.exec() && query.next()) {
+            return query.value(0).toInt();
+        }
+        return 0;
+    };
+
+    const int maxHmis      = latestInTable("hmis");
+    const int maxReferrals = latestInTable("referrals");
+    return std::max(maxHmis, maxReferrals);
 }
 
 bool Database::deleteHMISRow(int id) {

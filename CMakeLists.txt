@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.30)
 
-project(HMIS VERSION 2.2.2 LANGUAGES CXX)
+project(HMIS VERSION 2.4.6 LANGUAGES CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -50,6 +50,16 @@ set(PROJECT_SOURCES
     databaseOptions.hpp
     database.hpp
     database.cpp
+    reportengine.hpp
+    reportengine.cpp
+    reporthtml.hpp
+    reporthtml.cpp
+    consultationreport.hpp
+    consultationreport.cpp
+    periodreports.hpp
+    periodreports.cpp
+    docxexport.hpp
+    docxexport.cpp
     charts.hpp
     Icon.rc
 )

@@ -36,7 +36,7 @@
        <property name="bottomMargin">
         <number>0</number>
        </property>
-       <item row="0" column="0" rowspan="5">
+       <item row="0" column="0" rowspan="6">
         <widget class="QFrame" name="sidebar">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
@@ -52,7 +52,7 @@
          </property>
          <property name="maximumSize">
           <size>
-           <width>260</width>
+           <width>320</width>
            <height>16777215</height>
           </size>
          </property>
@@ -93,7 +93,12 @@
               </item>
               <item>
                <property name="text">
-                <string>5 - 9 years</string>
+                <string>5 years</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>6 - 9 years</string>
                </property>
               </item>
               <item>
@@ -158,17 +163,65 @@
              </widget>
             </item>
             <item row="4" column="1">
-             <widget class="QDateEdit" name="dateEdit">
-              <property name="displayFormat">
-               <string>MMMM yyyy</string>
-              </property>
-              <property name="calendarPopup">
-               <bool>true</bool>
-              </property>
-              <property name="timeSpec">
-               <enum>Qt::TimeSpec::UTC</enum>
-              </property>
-             </widget>
+             <layout class="QHBoxLayout" name="monthNavigationLayout">
+              <item>
+               <widget class="QPushButton" name="btnPrevMonth">
+                <property name="minimumSize">
+                 <size>
+                  <width>32</width>
+                  <height>0</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>32</width>
+                  <height>16777215</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>&lt;-</string>
+                </property>
+                <property name="toolTip">
+                 <string>Previous month</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QDateEdit" name="dateEdit">
+                <property name="displayFormat">
+                 <string>MMMM yyyy</string>
+                </property>
+                <property name="calendarPopup">
+                 <bool>true</bool>
+                </property>
+                <property name="timeSpec">
+                 <enum>Qt::TimeSpec::UTC</enum>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="btnNextMonth">
+                <property name="minimumSize">
+                 <size>
+                  <width>32</width>
+                  <height>0</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>32</width>
+                  <height>16777215</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>-&gt;</string>
+                </property>
+                <property name="toolTip">
+                 <string>Next month</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
             <item row="0" column="1">
              <widget class="QLineEdit" name="IPN">
@@ -233,12 +286,12 @@
               <property name="maximumSize">
                <size>
                 <width>16777215</width>
-                <height>120</height>
+                <height>70</height>
                </size>
               </property>
               <property name="font">
                <font>
-                <pointsize>12</pointsize>
+                <pointsize>9</pointsize>
                </font>
               </property>
              </widget>
@@ -261,7 +314,7 @@
              <widget class="QListWidget" name="listWidgetAllDiagnoses">
               <property name="font">
                <font>
-                <pointsize>12</pointsize>
+                <pointsize>9</pointsize>
                </font>
               </property>
              </widget>
@@ -313,19 +366,110 @@
             </layout>
            </widget>
           </item>
+          <item>
+           <widget class="QFrame" name="referralFrame">
+            <property name="frameShape">
+             <enum>QFrame::Shape::StyledPanel</enum>
+            </property>
+            <property name="frameShadow">
+             <enum>QFrame::Shadow::Raised</enum>
+            </property>
+            <layout class="QVBoxLayout" name="referralLayout">
+             <item>
+              <widget class="QLabel" name="labelReferral">
+               <property name="text">
+                <string>REGISTER REFERRAL</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <layout class="QFormLayout" name="referralFormLayout">
+               <item row="0" column="0">
+                <widget class="QLabel" name="labelReferralAge">
+                 <property name="text">
+                  <string>AGE CATEGORY</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="comboBoxReferralCategory">
+                 <item><property name="text"><string>0 - 28 days</string></property></item>
+                 <item><property name="text"><string>29 days - 4 years</string></property></item>
+                 <item><property name="text"><string>5 years</string></property></item>
+                 <item><property name="text"><string>6 - 9 years</string></property></item>
+                 <item><property name="text"><string>10 - 19 years</string></property></item>
+                 <item><property name="text"><string>20 years and above</string></property></item>
+                </widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="labelReferralSex">
+                 <property name="text">
+                  <string>SEX</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QComboBox" name="comboBoxReferralSex">
+                 <item><property name="text"><string>Female</string></property></item>
+                 <item><property name="text"><string>Male</string></property></item>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="labelReferredTo">
+                 <property name="text">
+                  <string>REFERRED TO</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QLineEdit" name="lineEditReferredTo">
+                 <property name="placeholderText">
+                  <string>Facility / department</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnSaveReferral">
+               <property name="text">
+                <string>SAVE REFERRAL</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
          </layout>
         </widget>
        </item>
-       <item row="4" column="1">
+       <item row="5" column="1">
         <widget class="QTableWidget" name="tableDiagnoses">
          <property name="font">
           <font>
-           <pointsize>13</pointsize>
+           <pointsize>9</pointsize>
           </font>
          </property>
         </widget>
        </item>
        <item row="2" column="1">
+        <widget class="QLabel" name="labelReferrals">
+         <property name="text">
+          <string>Referrals</string>
+         </property>
+        </widget>
+       </item>
+       <item row="3" column="1">
+        <widget class="QTableWidget" name="tableReferrals">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+        </widget>
+       </item>
+       <item row="4" column="1">
         <layout class="QHBoxLayout" name="horizontalLayout_3">
          <property name="leftMargin">
           <number>4</number>
@@ -430,7 +574,7 @@
    <property name="font">
     <font>
      <family>Verdana</family>
-     <pointsize>10</pointsize>
+     <pointsize>9</pointsize>
      <bold>false</bold>
     </font>
    </property>

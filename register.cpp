@@ -7,6 +7,7 @@
 
 #include "charts.hpp"
 #include "register.hpp"
+#include "reportengine.hpp"
 
 Register::Register(Database* db, int year, int month, QWidget* parent)
     : QMainWindow(parent), ui(new Ui::Register), m_db(db), year(year), month(month) {
@@ -268,7 +269,9 @@ static bool validateRowData(const QStringList& rowData, QString& error) {
     static const QStringList ageCategories = {
         "0 - 28 days",
         "29 days - 4 years",
+        "5 years",
         "5 - 9 years",
+        "6 - 9 years",
         "10 - 19 years",
         "20 years and above",
     };

@@ -40,8 +40,8 @@ QString css() {
            "h3 { font-size: 13pt; margin: 16px 0 4px 0; }"
            "h4 { font-size: 11pt; margin: 10px 0 3px 0; }"
            "p { margin: 3px 0 7px 0; }"
-           "table { border-collapse: collapse; width: 100%; margin: 4px 0 12px 0; }"
-           "th, td { border: 1px solid #333; padding: 3px 5px; vertical-align: middle; }"
+           "table { width: 100%; margin: 4px 0 12px 0; }"
+           "th, td { padding: 3px 5px; vertical-align: middle; }"
            "th { background-color: #e7e6e6; text-align: center; }"
            ".num { text-align: center; white-space: nowrap; }"
            ".ailments th, .ailments td { padding: 2px 3px; font-size: 9pt; }"
@@ -55,7 +55,7 @@ QString css() {
 QString attendanceTableHtml(const ConsultationReportData& report) {
     const QStringList labels = ConsultationReportData::ageGroupLabels();
     QString html;
-    html += "<table>";
+    html += R"(<table border="1" cellspacing="0">)";
     html += R"(<tr><th rowspan="2">PARTICULARS</th><th colspan="7">NUMBERS</th></tr>)";
     html += "<tr><th>TOTAL</th>";
     for (const QString& label : labels) {
@@ -83,7 +83,8 @@ QString attendanceTableHtml(const ConsultationReportData& report) {
 }
 
 QString selectedCasesTableHtml(const ConsultationReportData& report) {
-    QString html = "<table><tr><th></th><th>NUMBER REGISTERED</th></tr>";
+    QString html =
+        R"(<table border="1" cellspacing="0"><tr><th></th><th>NUMBER REGISTERED</th></tr>)";
     for (const SelectedCaseRow& row : report.selectedCases) {
         html += "<tr><td>" + escaped(row.label) + "</td><td class=\"num\">" + padded(row.count) +
                 "</td></tr>";
@@ -94,7 +95,8 @@ QString selectedCasesTableHtml(const ConsultationReportData& report) {
 
 QString ailmentsTableHtml(const ConsultationReportData& report) {
     const QStringList shortLabels = ConsultationReportData::ageGroupShortLabels();
-    QString html = "<table class=\"ailments\"><tr><th></th><th>AILMENT</th>";
+    QString html =
+        R"(<table border="1" cellspacing="0" class="ailments"><tr><th></th><th>AILMENT</th>)";
     for (const QString& label : shortLabels) {
         html += "<th colspan=\"2\">" + escaped(label) + "</th>";
     }

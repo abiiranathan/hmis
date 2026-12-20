@@ -51,6 +51,9 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
     tabs->addTab(annualReport, "Annual Report");
     setCentralWidget(tabs);
 
+    connect(tabs, &QTabWidget::currentChanged, this,
+            [this](int /*index*/) { refreshVisibleReport(); });
+
     // Setup signals and slots
     connectSignals();
 
@@ -429,12 +432,17 @@ void MainWindow::setAttendenceTableItem(int row, int column, int number) {
 }
 
 void MainWindow::setDiagnosisTableItem(int row, int column, int number) {
-    ui->tableDiagnoses->setItem(row, column, new QTableWidgetItem(QString::number(number)));
+    QTableWidgetItem* item = ui->tableDiagnoses->item(row, column);
+    if (item == nullptr) {
+        item = new QTableWidgetItem();
+        ui->tableDiagnoses->setItem(row, column, item);
+    }
+    item->setText(QString::number(number));
     if (number > 0) {
-        QTableWidgetItem* item = ui->tableDiagnoses->item(row, column);
-        if (item != nullptr) {
-            item->setFont(QFont("Arial", 9, QFont::Bold));
-        }
+        static const QFont boldFont("Arial", 9, QFont::Bold);
+        item->setFont(boldFont);
+    } else {
+        item->setData(Qt::FontRole, QVariant());
     }
 }
 
@@ -453,6 +461,7 @@ void MainWindow::populateDiagnoses(int year, int month) {
     }
 
     // Add stanadard diagnoses
+    ui->tableDiagnoses->setUpdatesEnabled(false);
     for (int row = 0; row < diagnosisNames.size(); row++) {
         const QString dx = diagnosisNames[row];
         if (!map.contains(dx)) {
@@ -474,6 +483,7 @@ void MainWindow::populateDiagnoses(int year, int month) {
         setDiagnosisTableItem(row, 8, map[dx][TWENTY_YEARS_AND_ABOVE][MALE]);
         setDiagnosisTableItem(row, 9, map[dx][TWENTY_YEARS_AND_ABOVE][FEMALE]);
     }
+    ui->tableDiagnoses->setUpdatesEnabled(true);
 
     applyDiagnosisTableFilters();
 }
@@ -565,14 +575,25 @@ void MainWindow::populateReferrals(int year, int month) {
 }
 
 void MainWindow::refreshReports() {
-    if (consultationReport != nullptr) {
+    consultationReportDirty = true;
+    biAnnualReportDirty = true;
+    annualReportDirty = true;
+    refreshVisibleReport();
+}
+
+void MainWindow::refreshVisibleReport() {
+    if (consultationReport != nullptr && consultationReport->isVisible() &&
+        consultationReportDirty) {
         consultationReport->setPeriod(currentYear, currentMonth);
+        consultationReportDirty = false;
     }
-    if (biAnnualReport != nullptr) {
+    if (biAnnualReport != nullptr && biAnnualReport->isVisible() && biAnnualReportDirty) {
         biAnnualReport->setPeriod(currentYear, currentMonth);
+        biAnnualReportDirty = false;
     }
-    if (annualReport != nullptr) {
+    if (annualReport != nullptr && annualReport->isVisible() && annualReportDirty) {
         annualReport->setPeriod(currentYear, currentMonth);
+        annualReportDirty = false;
     }
 }
 

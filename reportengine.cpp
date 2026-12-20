@@ -4,63 +4,100 @@
 #include <QHash>
 #include <QLocale>
 #include <QMap>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <algorithm>
 
 namespace {
 
-QStringList normalizedTokens(const QString& normalizedText) {
-    return normalizedText.split(' ', Qt::SkipEmptyParts);
-}
-
-bool containsWord(const QString& normalizedText, const QString& word) {
-    const QStringList tokens = normalizedTokens(normalizedText);
-    return tokens.contains(word, Qt::CaseInsensitive);
-}
-
-bool containsWordPrefix(const QString& normalizedText, const QString& prefix) {
-    const QStringList tokens = normalizedTokens(normalizedText);
-    for (const QString& token : tokens) {
-        if (token.startsWith(prefix, Qt::CaseInsensitive)) {
+bool containsWord(const QString& normalizedText, const char* word) {
+    const QLatin1String needle(word);
+    if (needle.isEmpty()) {
+        return false;
+    }
+    qsizetype from = 0;
+    while (true) {
+        const qsizetype pos = normalizedText.indexOf(needle, from, Qt::CaseInsensitive);
+        if (pos < 0) {
+            return false;
+        }
+        const qsizetype end = pos + needle.size();
+        const bool leftBoundary = (pos == 0) || normalizedText.at(pos - 1) == QLatin1Char(' ');
+        const bool rightBoundary =
+            (end == normalizedText.size()) || normalizedText.at(end) == QLatin1Char(' ');
+        if (leftBoundary && rightBoundary) {
             return true;
         }
+        from = pos + 1;
+    }
+}
+
+bool containsWordPrefix(const QString& normalizedText, const char* prefix) {
+    const QLatin1String needle(prefix);
+    const QStringView text(normalizedText);
+    qsizetype start = 0;
+    while (start < text.size()) {
+        qsizetype end = text.indexOf(QLatin1Char(' '), start);
+        if (end < 0) {
+            end = text.size();
+        }
+        if (text.sliced(start, end - start).startsWith(needle, Qt::CaseInsensitive)) {
+            return true;
+        }
+        start = end + 1;
     }
     return false;
 }
 
 // Matches a whole phrase on token boundaries so short keys such as "uti" or "cp" do not
 // accidentally match inside unrelated words.
-bool containsPhrase(const QString& normalizedText, const QString& phrase) {
-    const QString paddedText = " " + normalizedText + " ";
-    const QString paddedPhrase = " " + phrase + " ";
-    return paddedText.contains(paddedPhrase, Qt::CaseInsensitive);
+bool containsPhrase(const QString& normalizedText, const char* phrase) {
+    const QLatin1String needle(phrase);
+    if (needle.isEmpty()) {
+        return false;
+    }
+    qsizetype from = 0;
+    while (true) {
+        const qsizetype pos = normalizedText.indexOf(needle, from, Qt::CaseInsensitive);
+        if (pos < 0) {
+            return false;
+        }
+        const qsizetype end = pos + needle.size();
+        const bool leftBoundary = (pos == 0) || normalizedText.at(pos - 1) == QLatin1Char(' ');
+        const bool rightBoundary =
+            (end == normalizedText.size()) || normalizedText.at(end) == QLatin1Char(' ');
+        if (leftBoundary && rightBoundary) {
+            return true;
+        }
+        from = pos + 1;
+    }
 }
 
-bool containsExactWordCaseSensitive(const QString& rawText, const QString& word) {
+bool containsExactWordCaseSensitive(const QString& rawText, const char* word) {
+    const QLatin1String needle(word);
     qsizetype index = 0;
-    while ((index = rawText.indexOf(word, index, Qt::CaseSensitive)) != -1) {
+    while ((index = rawText.indexOf(needle, index, Qt::CaseSensitive)) != -1) {
         const bool leftBoundary = (index == 0) || !rawText.at(index - 1).isLetterOrNumber();
-        const qsizetype afterIndex = index + word.size();
+        const qsizetype afterIndex = index + needle.size();
         const bool rightBoundary =
             (afterIndex >= rawText.size()) || !rawText.at(afterIndex).isLetterOrNumber();
         if (leftBoundary && rightBoundary) {
             return true;
         }
-        index += word.size();
+        index += needle.size();
     }
     return false;
 }
 
 bool hasAnyPrefix(const QString& text, std::initializer_list<const char*> prefixes) {
-    return std::any_of(prefixes.begin(), prefixes.end(), [&](const char* prefix) {
-        return containsWordPrefix(text, QString::fromLatin1(prefix));
-    });
+    return std::any_of(prefixes.begin(), prefixes.end(),
+                       [&](const char* prefix) { return containsWordPrefix(text, prefix); });
 }
 
 bool hasAnyPhrase(const QString& text, std::initializer_list<const char*> phrases) {
-    return std::any_of(phrases.begin(), phrases.end(), [&](const char* phrase) {
-        return containsPhrase(text, QString::fromLatin1(phrase));
-    });
+    return std::any_of(phrases.begin(), phrases.end(),
+                       [&](const char* phrase) { return containsPhrase(text, phrase); });
 }
 
 bool isDeathDiagnosis(const QString& text) {
@@ -183,7 +220,7 @@ bool isDiarrhoea(const QString& text, const QString& rawDiagnosis) {
          hasAnyPhrase(
              text, {"age with dehydration", "age without dehydration", "age no dehydration",
                     "age some dehydration", "age severe dehydration", "severe age", "acute age"}) ||
-         containsExactWordCaseSensitive(rawDiagnosis, QStringLiteral("AGE")));
+         containsExactWordCaseSensitive(rawDiagnosis, "AGE"));
 
     return ageGastroenteritis ||
            hasAnyPrefix(text, {"diarrhea", "gastroenteritis", "cholera", "dysentery", "shigell",
@@ -481,8 +518,8 @@ QString DiagnosisClassifier::normalize(const QString& diagnosis) {
     return normalized.trimmed();
 }
 
-QStringList DiagnosisClassifier::categoriesFor(const QString& diagnosis) {
-    const QString text = normalize(diagnosis);
+static QStringList computeCategoriesFor(const QString& diagnosis) {
+    const QString text = DiagnosisClassifier::normalize(diagnosis);
     QStringList categories;
     if (text.isEmpty() || text == "none") {
         return categories;
@@ -662,6 +699,19 @@ QStringList DiagnosisClassifier::categoriesFor(const QString& diagnosis) {
     addIf(death, "death");
     addIf(isMaternalDeath(text), "maternal_death");
 
+    return categories;
+}
+
+QStringList DiagnosisClassifier::categoriesFor(const QString& diagnosis) {
+    static QHash<QString, QStringList> cache;
+    static QMutex cacheMutex;
+    const QMutexLocker locker(&cacheMutex);
+    const auto cached = cache.constFind(diagnosis);
+    if (cached != cache.constEnd()) {
+        return cached.value();
+    }
+    const QStringList categories = computeCategoriesFor(diagnosis);
+    cache.insert(diagnosis, categories);
     return categories;
 }
 

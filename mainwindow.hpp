@@ -34,6 +34,9 @@ class MainWindow : public QMainWindow {
     ConsultationReportWidget* consultationReport = nullptr;
     PeriodReportWidget* biAnnualReport = nullptr;
     PeriodReportWidget* annualReport = nullptr;
+    bool consultationReportDirty = true;
+    bool biAnnualReportDirty = true;
+    bool annualReportDirty = true;
     QList<Diagnosis> diagnoses;
     QStringList diagnosisNames;
 
@@ -54,6 +57,7 @@ class MainWindow : public QMainWindow {
     void populateDiagnoses(int year, int month);
     void populateReferrals(int year, int month);
     void refreshReports();
+    void refreshVisibleReport();
     void connectSignals();
     void updateMonthNavigation();
 

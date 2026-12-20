@@ -21,6 +21,25 @@ If you are interested in a complete hospital system, check out **[Eclinic HMS](h
 ## Installation:
 1. Download the latest installer for windows from the releases page at https://github.com/abiiranathan/hmis/releases or the linux archive that contains the .AppImage.
 
+### Linux installation script
+Install the latest Linux x64 AppImage as `hmis` in `/usr/local/bin`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/abiiranathan/hmis/main/install.sh | bash
+```
+
+To install into a different directory (for example `~/.local/bin` or a directory
+you do not need sudo for), pass it as an argument:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/abiiranathan/hmis/main/install.sh | bash -s -- "$HOME/.local/bin"
+```
+
+You can also set `INSTALL_DIR` instead of passing an argument. The script downloads
+the latest `HMIS_<version>_Linux_x64.tar.gz` release, extracts the AppImage, and
+installs it as `hmis`. You can inspect the script before running it at
+`install.sh` in the repository root.
+
 ## Dependencies
 The Linux App image requires libfuse to run.
 

@@ -186,7 +186,7 @@ void MainWindow::initUI() {
         "padding: 0px 2px; }");
 
     QFont diagnosisFont = ui->tableDiagnoses->font();
-    diagnosisFont.setPointSize(10);
+    diagnosisFont.setPointSize(12);
     ui->tableDiagnoses->setFont(diagnosisFont);
     ui->tableDiagnoses->verticalHeader()->setDefaultSectionSize(20);
     ui->tableDiagnoses->verticalHeader()->setMinimumSectionSize(18);
@@ -451,7 +451,7 @@ void MainWindow::setDiagnosisTableItem(int row, int column, int number) {
     }
     item->setText(QString::number(number));
     if (number > 0) {
-        static const QFont boldFont("Arial", 10, QFont::Bold);
+        static const QFont boldFont("Arial", 12, QFont::Bold);
         item->setFont(boldFont);
     } else {
         item->setData(Qt::FontRole, QVariant());
@@ -520,7 +520,7 @@ void MainWindow::onSaveReferral() {
         ui->lineEditReferredTo->clear();
         populateReferrals(selectedDate.year(), selectedDate.month());
         refreshReports();
-        statusBar()->showMessage("Referral saved successfully", 5000);
+        statusBar()->showMessage("Referral saved successfully", 3000);
     } else {
         QMessageBox::critical(this, "Insert Error", "Unable to save referral");
     }

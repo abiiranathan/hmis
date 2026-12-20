@@ -8,13 +8,9 @@
 
 namespace {
 
-QString escaped(const QString& text) {
-    return text.toHtmlEscaped();
-}
+QString escaped(const QString& text) { return text.toHtmlEscaped(); }
 
-QString padded(int value) {
-    return QString("%1").arg(value, 2, 10, QChar('0'));
-}
+QString padded(int value) { return QString("%1").arg(value, 2, 10, QChar('0')); }
 
 QString number(int value) {
     return QLocale(QLocale::English, QLocale::UnitedStates).toString(value);
@@ -60,22 +56,23 @@ QString attendanceTableHtml(const ConsultationReportData& report) {
     const QStringList labels = ConsultationReportData::ageGroupLabels();
     QString html;
     html += "<table>";
-    html += "<tr><th rowspan=\"2\">PARTICULARS</th><th colspan=\"7\">NUMBERS</th></tr>";
+    html += R"(<tr><th rowspan="2">PARTICULARS</th><th colspan="7">NUMBERS</th></tr>)";
     html += "<tr><th>TOTAL</th>";
     for (const QString& label : labels) {
         html += "<th>" + escaped(label) + "</th>";
     }
     html += "</tr>";
-    html += "<tr><td><b>TOTAL ATTENDANCE</b></td><td class=\"num\" colspan=\"7\"><b>" +
+    html += R"(<tr><td><b>TOTAL ATTENDANCE</b></td><td class="num" colspan="7"><b>)" +
             number(report.attendance.total) + "</b></td></tr>";
 
-    auto appendSexRow = [&](const QString& sex, int total, std::size_t sexIndex) {
-        html += "<tr><td><b>" + sex + "</b></td><td class=\"num\"><b>" + number(total) +
-                "</b></td>";
+    const auto appendSexRow = [&](const QString& sex, int total, std::size_t sexIndex) {
+        html +=
+            "<tr><td><b>" + sex + "</b></td><td class=\"num\"><b>" + number(total) + "</b></td>";
         for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
-            html += "<td class=\"num\">" +
-                    padded(report.attendance.bySex.counts[static_cast<std::size_t>(age)][sexIndex]) +
-                    "</td>";
+            html +=
+                "<td class=\"num\">" +
+                padded(report.attendance.bySex.counts[static_cast<std::size_t>(age)][sexIndex]) +
+                "</td>";
         }
         html += "</tr>";
     };
@@ -131,7 +128,8 @@ QString referralsTableHtml(const ReferralReport& referrals) {
     html += "</tr>";
 
     if (referrals.byDestination.isEmpty()) {
-        html += "<tr><td colspan=\"10\" class=\"num\">No referrals recorded for this period.</td></tr>";
+        html +=
+            R"(<tr><td colspan="10" class="num">No referrals recorded for this period.</td></tr>)";
     } else {
         for (const ReferralDestinationRow& row : referrals.byDestination) {
             html += "<tr><td>" + escaped(row.destination) + "</td><td class=\"num\">" +
@@ -209,13 +207,6 @@ QStringList annualAilmentLabels() {
             "Dysentery"};
 }
 
-QString selectedValueHtml(int index, const ConsultationReportData& monthReport) {
-    if (index < monthReport.selectedCases.size()) {
-        return number(monthReport.selectedCases[index].count);
-    }
-    return "0";
-}
-
 }  // namespace
 
 QString consultationReportHtml(const ConsultationReportData& report) {
@@ -231,8 +222,7 @@ QString biannualReportHtml(const PeriodReportData& report) {
     html += "<p class=\"subtitle\">" + escaped(report.periodLabel()) + "</p>";
     html += "<h3>ATTENDANCE</h3>" + attendanceTableHtml(report.aggregate);
     html += "<h3>REFERRALS</h3>" + referralsTableHtml(report.aggregate.referrals);
-    html += "<h3>TOTAL NUMBER OF SELECTED CASES</h3>" +
-            selectedCasesTableHtml(report.aggregate);
+    html += "<h3>TOTAL NUMBER OF SELECTED CASES</h3>" + selectedCasesTableHtml(report.aggregate);
     html += "<h3>AILMENTS/ CASES DIAGNOSED</h3>" + ailmentsTableHtml(report.aggregate);
     html += "</body></html>";
     return html;
@@ -240,12 +230,12 @@ QString biannualReportHtml(const PeriodReportData& report) {
 
 QString annualReportHtml(const PeriodReportData& report) {
     const ConsultationReportData& agg = report.aggregate;
-    const int months                   = report.monthCount();
-    const QString period               = report.periodLabel();
-    const QString prepared             = QDate::currentDate().toString("d MMMM yyyy");
-    const QStringList selectedLabels   = annualSelectedLabels();
-    const QStringList ailmentLabels    = annualAilmentLabels();
-    const QStringList ageLabels        = ConsultationReportData::ageGroupLabels();
+    const int months = report.monthCount();
+    const QString period = report.periodLabel();
+    const QString prepared = QDate::currentDate().toString("d MMMM yyyy");
+    const QStringList selectedLabels = annualSelectedLabels();
+    const QStringList ailmentLabels = annualAilmentLabels();
+    const QStringList ageLabels = ConsultationReportData::ageGroupLabels();
 
     QString html = "<html><head>" + css() + "</head><body>";
     html += "<p class=\"title\">MEDICAL DEPARTMENT</p>";
@@ -258,8 +248,8 @@ QString annualReportHtml(const PeriodReportData& report) {
     // The year at a glance.
     int peakMonth = 0;
     int peakCount = -1;
-    int lowMonth  = 0;
-    int lowCount  = -1;
+    int lowMonth = 0;
+    int lowCount = -1;
     for (const ConsultationReportData& monthReport : report.monthly) {
         if (monthReport.attendance.total > peakCount) {
             peakCount = monthReport.attendance.total;
@@ -271,17 +261,17 @@ QString annualReportHtml(const PeriodReportData& report) {
         }
     }
     html += "<h3>The year at a glance</h3>";
-    html += "<p><b>Attendance.</b> There were " + number(agg.attendance.total) + " attendances in " +
-            number(months) + " months, about " +
+    html += "<p><b>Attendance.</b> There were " + number(agg.attendance.total) +
+            " attendances in " + number(months) + " months, about " +
             number(months > 0 ? agg.attendance.total / months : 0) + " a month, ranging from " +
             number(lowCount < 0 ? 0 : lowCount) + " in " + monthName(lowMonth) + " to " +
             number(peakCount < 0 ? 0 : peakCount) + " in " + monthName(peakMonth) +
-            ". Female clients made up " + percent(agg.attendance.bySex.femaleTotal(),
-                                                    agg.attendance.total) +
+            ". Female clients made up " +
+            percent(agg.attendance.bySex.femaleTotal(), agg.attendance.total) +
             " of attendance.</p>";
 
     QStringList childSummary;
-    for (int idx : {4, 3, 5, 2, 1}) {
+    for (const int idx : {4, 3, 5, 2, 1}) {
         if (idx < agg.selectedCases.size()) {
             childSummary << selectedLabels[idx] + " (" + number(agg.selectedCases[idx].count) + ")";
         }
@@ -302,23 +292,25 @@ QString annualReportHtml(const PeriodReportData& report) {
         const int idx = ailmentOrder[i];
         topAilments << ailmentLabels[idx] + " (" + number(agg.ailments[idx].counts.total()) + ")";
     }
-    const int allAilments = [&]() {
+    const int allAilments = [&] {
         int total = 0;
         for (const AilmentRow& row : agg.ailments) {
             total += row.counts.total();
         }
         return total;
     }();
-    html += "<p><b>Ailments.</b> " + escaped(topAilments.join(", ")) +
-            " account for the largest share of the " + number(allAilments) +
-            " recorded line items. Referrals recorded in the period: " +
-            number(agg.referrals.total()) + ".</p>";
+    html +=
+        "<p><b>Ailments.</b> " + escaped(topAilments.join(", ")) +
+        " account for the largest share of the " + number(allAilments) +
+        " recorded line items. Referrals recorded in the period: " + number(agg.referrals.total()) +
+        ".</p>";
 
     // 1. Attendance.
     html += "<h3>1. Attendance</h3>";
     html += "<h4>Table 1. Monthly attendance by sex and age group, " + escaped(period) + "</h4>";
-    html += "<table class=\"wide\"><tr><th>Month</th><th>Total</th><th>Male</th><th>Female</th>"
-            "<th>Female share</th>";
+    html +=
+        "<table class=\"wide\"><tr><th>Month</th><th>Total</th><th>Male</th><th>Female</th>"
+        "<th>Female share</th>";
     for (const QString& label : ageLabels) {
         html += "<th>" + escaped(label) + "</th>";
     }
@@ -355,15 +347,15 @@ QString annualReportHtml(const PeriodReportData& report) {
         html += "<th>" + escaped(label) + "</th>";
     }
     html += "<th>Total</th><th>Share of total</th></tr>";
-    auto appendSexProfile = [&](const QString& sex, std::size_t sexIndex) {
+    const auto appendSexProfile = [&](const QString& sex, std::size_t sexIndex) {
         html += "<tr><td><b>" + sex + "</b></td>";
         for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
             html += "<td class=\"num\">" +
                     number(agg.attendance.bySex.counts[static_cast<std::size_t>(age)][sexIndex]) +
                     "</td>";
         }
-        const int total = sexIndex == 0 ? agg.attendance.bySex.maleTotal()
-                                        : agg.attendance.bySex.femaleTotal();
+        const int total =
+            sexIndex == 0 ? agg.attendance.bySex.maleTotal() : agg.attendance.bySex.femaleTotal();
         html += "<td class=\"num\">" + number(total) + "</td><td class=\"num\">" +
                 percent(total, agg.attendance.total) + "</td></tr>";
     };
@@ -378,19 +370,20 @@ QString annualReportHtml(const PeriodReportData& report) {
     html += "<td class=\"num\">" + number(agg.attendance.total) +
             "</td><td class=\"num\">100.0%</td></tr><tr><td><b>Female share</b></td>";
     for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
-        const int male   = agg.attendance.bySex.counts[static_cast<std::size_t>(age)][0];
+        const int male = agg.attendance.bySex.counts[static_cast<std::size_t>(age)][0];
         const int female = agg.attendance.bySex.counts[static_cast<std::size_t>(age)][1];
         html += "<td class=\"num\">" + percent(female, male + female) + "</td>";
     }
-    html += "<td class=\"num\">" + percent(agg.attendance.bySex.femaleTotal(),
-                                           agg.attendance.total) +
+    html += "<td class=\"num\">" +
+            percent(agg.attendance.bySex.femaleTotal(), agg.attendance.total) +
             "</td><td class=\"num\">—</td></tr></table>";
 
     // 2. Selected cases.
     html += "<h3>2. Selected cases</h3>";
-    html += "<p>The selected-case table tracks 14 indicators: children served, five childhood "
-            "conditions, two adult conditions, three cervical cancer indicators and three "
-            "mortality indicators.</p>";
+    html +=
+        "<p>The selected-case table tracks 14 indicators: children served, five childhood "
+        "conditions, two adult conditions, three cervical cancer indicators and three "
+        "mortality indicators.</p>";
     html += "<h4>Table 3. Monthly selected cases and annual totals, " + escaped(period) + "</h4>";
     html += "<table class=\"wide\"><tr><th>Indicator</th>";
     for (const ConsultationReportData& m : report.monthly) {
@@ -398,15 +391,14 @@ QString annualReportHtml(const PeriodReportData& report) {
     }
     html += "<th>Total</th><th>Monthly average</th></tr>";
 
-    auto appendSelectedRow = [&](int idx) {
-        const QString label = idx >= 0 && idx < selectedLabels.size() ? selectedLabels[idx]
-                                                                      : QString();
-        int rowTotal        = 0;
+    const auto appendSelectedRow = [&](int idx) {
+        const QString label =
+            idx >= 0 && idx < selectedLabels.size() ? selectedLabels[idx] : QString();
+        int rowTotal = 0;
         html += "<tr><td>" + escaped(label) + "</td>";
         for (const ConsultationReportData& m : report.monthly) {
-            const int value = idx >= 0 && idx < m.selectedCases.size()
-                                  ? m.selectedCases[idx].count
-                                  : 0;
+            const int value =
+                idx >= 0 && idx < m.selectedCases.size() ? m.selectedCases[idx].count : 0;
             rowTotal += value;
             html += "<td class=\"num\">" + number(value) + "</td>";
         }
@@ -414,8 +406,8 @@ QString annualReportHtml(const PeriodReportData& report) {
         html += "<td class=\"num\"><b>" + number(rowTotal) + "</b></td><td class=\"num\">" +
                 QString::number(average, 'f', 1) + "</td></tr>";
     };
-    auto appendGroupHeader = [&](const QString& title) {
-        html += "<tr class=\"group\"><td colspan=\"" + QString::number(months + 3) + "\">" +
+    const auto appendGroupHeader = [&](const QString& title) {
+        html += R"(<tr class="group"><td colspan=")" + QString::number(months + 3) + "\">" +
                 escaped(title) + "</td></tr>";
     };
 
@@ -469,7 +461,7 @@ QString annualReportHtml(const PeriodReportData& report) {
     html += "<h4>3.1 Annual and monthly ailment line items</h4>";
     html += "<h4>Table 4. Ailment/case line items by age and sex, and by month, " +
             escaped(period) + "</h4>";
-    html += "<table class=\"wide\"><tr><th rowspan=\"2\">Ailment</th>";
+    html += R"(<table class="wide"><tr><th rowspan="2">Ailment</th>)";
     for (const QString& label : ageLabels) {
         html += "<th colspan=\"2\">" + escaped(label) + "</th>";
     }
@@ -494,17 +486,16 @@ QString annualReportHtml(const PeriodReportData& report) {
         }
         html += "<td class=\"num\"><b>" + number(row.counts.total()) + "</b></td>";
         for (const ConsultationReportData& m : report.monthly) {
-            const int value = rowIndex < m.ailments.size() ? m.ailments[rowIndex].counts.total()
-                                                           : 0;
+            const int value =
+                rowIndex < m.ailments.size() ? m.ailments[rowIndex].counts.total() : 0;
             html += "<td class=\"num\">" + number(value) + "</td>";
         }
-        html += "<td class=\"num\">" + percent(row.counts.total(), allAilments) +
-                "</td></tr>";
+        html += "<td class=\"num\">" + percent(row.counts.total(), allAilments) + "</td></tr>";
     }
     // All ailments.
     html += "<tr><td><b>All ailments</b></td>";
     for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
-        int male   = 0;
+        int male = 0;
         int female = 0;
         for (const AilmentRow& row : agg.ailments) {
             male += row.counts.counts[static_cast<std::size_t>(age)][0];
@@ -528,7 +519,7 @@ QString annualReportHtml(const PeriodReportData& report) {
     html += "<h4>4.1 Reattendances and referrals</h4>";
     html += "<h4>Table 5. Reported reattendances and referrals by month, age group and sex, " +
             QString::number(report.year) + "</h4>";
-    html += "<table class=\"wide\"><tr><th rowspan=\"2\">Month</th>";
+    html += R"(<table class="wide"><tr><th rowspan="2">Month</th>)";
     for (const QString& label : ageLabels) {
         html += "<th colspan=\"2\">" + escaped(label) + "</th>";
     }
@@ -538,51 +529,51 @@ QString annualReportHtml(const PeriodReportData& report) {
     }
     html += "</tr>";
 
-    auto appendReattendancesOrReferrals = [&](const QString& groupName,
-                                              const std::function<const AgeSexMatrix&(
-                                                  const ConsultationReportData&)>& matrixGetter) {
-        int reportedMonths = 0;
-        for (const ConsultationReportData& m : report.monthly) {
-            if (matrixGetter(m).total() > 0) {
-                reportedMonths++;
+    const auto appendReattendancesOrReferrals =
+        [&](const QString& groupName,
+            const std::function<const AgeSexMatrix&(const ConsultationReportData&)>& matrixGetter) {
+            int reportedMonths = 0;
+            for (const ConsultationReportData& m : report.monthly) {
+                if (matrixGetter(m).total() > 0) {
+                    reportedMonths++;
+                }
             }
-        }
-        html += "<tr class=\"group\"><td colspan=\"14\">" + escaped(groupName) + " (" +
-                QString::number(reportedMonths) + " of " + QString::number(months) +
-                " months reported)</td></tr>";
-        for (const ConsultationReportData& m : report.monthly) {
-            const AgeSexMatrix& matrix = matrixGetter(m);
-            if (matrix.total() == 0) {
-                continue;
+            html += R"(<tr class="group"><td colspan="14">)" + escaped(groupName) + " (" +
+                    QString::number(reportedMonths) + " of " + QString::number(months) +
+                    " months reported)</td></tr>";
+            for (const ConsultationReportData& m : report.monthly) {
+                const AgeSexMatrix& matrix = matrixGetter(m);
+                if (matrix.total() == 0) {
+                    continue;
+                }
+                html += "<tr><td>" + escaped(monthName(m.month)) + "</td>";
+                for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
+                    html += "<td class=\"num\">" +
+                            number(matrix.counts[static_cast<std::size_t>(age)][0]) + "</td>";
+                    html += "<td class=\"num\">" +
+                            number(matrix.counts[static_cast<std::size_t>(age)][1]) + "</td>";
+                }
+                html += "<td class=\"num\"><b>" + number(matrix.total()) + "</b></td></tr>";
             }
-            html += "<tr><td>" + escaped(monthName(m.month)) + "</td>";
+            const AgeSexMatrix& totalMatrix = matrixGetter(agg);
+            html += "<tr><td><b>Reported total</b></td>";
             for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
-                html += "<td class=\"num\">" +
-                        number(matrix.counts[static_cast<std::size_t>(age)][0]) + "</td>";
-                html += "<td class=\"num\">" +
-                        number(matrix.counts[static_cast<std::size_t>(age)][1]) + "</td>";
+                html += "<td class=\"num\"><b>" +
+                        number(totalMatrix.counts[static_cast<std::size_t>(age)][0]) + "</b></td>";
+                html += "<td class=\"num\"><b>" +
+                        number(totalMatrix.counts[static_cast<std::size_t>(age)][1]) + "</b></td>";
             }
-            html += "<td class=\"num\"><b>" + number(matrix.total()) + "</b></td></tr>";
-        }
-        const AgeSexMatrix& totalMatrix = matrixGetter(agg);
-        html += "<tr><td><b>Reported total</b></td>";
-        for (int age = 0; age < REPORT_AGE_GROUP_COUNT; ++age) {
-            html += "<td class=\"num\"><b>" +
-                    number(totalMatrix.counts[static_cast<std::size_t>(age)][0]) + "</b></td>";
-            html += "<td class=\"num\"><b>" +
-                    number(totalMatrix.counts[static_cast<std::size_t>(age)][1]) + "</b></td>";
-        }
-        html += "<td class=\"num\"><b>" + number(totalMatrix.total()) + "</b></td></tr>";
-    };
+            html += "<td class=\"num\"><b>" + number(totalMatrix.total()) + "</b></td></tr>";
+        };
 
-    appendReattendancesOrReferrals(
-        "REATTENDANCES", [](const ConsultationReportData& data) -> const AgeSexMatrix& {
-            return data.reattendances;
-        });
-    appendReattendancesOrReferrals(
-        "REFERRALS", [](const ConsultationReportData& data) -> const AgeSexMatrix& {
-            return data.referrals.counts;
-        });
+    appendReattendancesOrReferrals("REATTENDANCES",
+                                   [](const ConsultationReportData& data) -> const AgeSexMatrix& {
+                                       return data.reattendances;
+                                   });
+    appendReattendancesOrReferrals("REFERRALS",
+                                   [](const ConsultationReportData& data) -> const AgeSexMatrix& {
+                                       return data.referrals.counts;
+                                   });
     html += "</table>";
 
     html += "<h4>Referrals by destination, " + escaped(period) + "</h4>";

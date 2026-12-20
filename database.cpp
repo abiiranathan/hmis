@@ -17,8 +17,8 @@ static QString normalizeDiagnosisName(const QString& name) {
 }
 
 static QString canonicalDiagnosisName(const QString& name) {
-    const QString simplified = name.simplified();
-    const QString key        = simplified.toCaseFolded();
+    QString simplified = name.simplified();
+    const QString key = simplified.toCaseFolded();
     static const QHash<QString, QString> aliases = {
         {QStringLiteral("arthritis"), QStringLiteral("Arthritis")},
         {QStringLiteral("athritis"), QStringLiteral("Arthritis")},
@@ -106,7 +106,8 @@ void Database::Connect(const ConnOptions& options) {
     }
 
     if (!db.open()) {
-        throw std::runtime_error("Database connection failed: " + db.lastError().text().toStdString());
+        throw std::runtime_error("Database connection failed: " +
+                                 db.lastError().text().toStdString());
     }
 
     m_connOptions = options;
@@ -114,7 +115,7 @@ void Database::Connect(const ConnOptions& options) {
 
 void Database::createSchema() {
     // Based on the driver, create the schema with the appropriate primary key syntax
-    Driver driver = m_connOptions.getDriver();
+    const Driver driver = m_connOptions.getDriver();
     QString primaryKeyDef;
 
     if (driver == Driver::SQLITE) {
@@ -127,11 +128,13 @@ void Database::createSchema() {
         throw std::runtime_error("Unsupported database driver");
     }
 
-    QString queryString =
+    const QString queryString =
         "CREATE TABLE IF NOT EXISTS hmis (" + primaryKeyDef + ", " + "age_category TEXT NOT NULL," +
-        "month int NOT NULL, " + "year int NOT NULL, " + "sex TEXT CHECK(sex IN ('Male', 'Female')) NOT NULL, " +
+        "month int NOT NULL, " + "year int NOT NULL, " +
+        "sex TEXT CHECK(sex IN ('Male', 'Female')) NOT NULL, " +
         "new_attendance TEXT CHECK(new_attendance IN ('YES', 'NO')) NOT NULL " +
-        "DEFAULT 'YES', diagnosis TEXT DEFAULT '', ip_number varchar(100) NOT NULL, UNIQUE(ip_number,year,month))";
+        "DEFAULT 'YES', diagnosis TEXT DEFAULT '', ip_number varchar(100) NOT "
+        "NULL, UNIQUE(ip_number,year,month))";
 
     QSqlQuery query;
     if (!query.exec(queryString)) {
@@ -139,17 +142,16 @@ void Database::createSchema() {
     }
 
     // Create a table for diagnoses
-    QString diagnosisQuery =
-        "CREATE TABLE IF NOT EXISTS diagnoses(" + primaryKeyDef + "," + "name TEXT NOT NULL UNIQUE)";
+    const QString diagnosisQuery = "CREATE TABLE IF NOT EXISTS diagnoses(" + primaryKeyDef + "," +
+                                   "name TEXT NOT NULL UNIQUE)";
 
     if (!query.exec(diagnosisQuery)) {
         throw std::runtime_error("Error creating table: " + query.lastError().text().toStdString());
     }
 
-    QString referralQuery =
+    const QString referralQuery =
         "CREATE TABLE IF NOT EXISTS referrals(" + primaryKeyDef + ", " +
-        "age_category TEXT NOT NULL, " +
-        "sex TEXT CHECK(sex IN ('Male', 'Female')) NOT NULL, " +
+        "age_category TEXT NOT NULL, " + "sex TEXT CHECK(sex IN ('Male', 'Female')) NOT NULL, " +
         "referred_to TEXT NOT NULL, month int NOT NULL, year int NOT NULL)";
 
     if (!query.exec(referralQuery)) {
@@ -164,7 +166,7 @@ bool Database::cleanupDuplicateDiagnoses() {
         return false;
     }
 
-    auto rollback = [&]() {
+    const auto rollback = [&] {
         db.rollback();
         return false;
     };
@@ -202,7 +204,8 @@ bool Database::cleanupDuplicateDiagnoses() {
     for (const int id : deleteIds) {
         updateQuery.bindValue(":id", id);
         if (!updateQuery.exec()) {
-            qWarning() << "CleanupDiagnoses: Failed to delete diagnosis:" << updateQuery.lastError();
+            qWarning() << "CleanupDiagnoses: Failed to delete diagnosis:"
+                       << updateQuery.lastError();
             return rollback();
         }
     }
@@ -215,7 +218,8 @@ bool Database::cleanupDuplicateDiagnoses() {
         updateQuery.bindValue(":name", rename.second);
         updateQuery.bindValue(":id", rename.first);
         if (!updateQuery.exec()) {
-            qWarning() << "CleanupDiagnoses: Failed to update diagnosis:" << updateQuery.lastError();
+            qWarning() << "CleanupDiagnoses: Failed to update diagnosis:"
+                       << updateQuery.lastError();
             return rollback();
         }
     }
@@ -269,9 +273,7 @@ bool Database::cleanupDuplicateDiagnoses() {
     return true;
 }
 
-QString Database::getLastError() {
-    return db.lastError().text();
-}
+QString Database::getLastError() { return db.lastError().text(); }
 
 HMISData Database::fetchHMISData(int year, int month) {
     QSqlQuery query;
@@ -285,14 +287,14 @@ HMISData Database::fetchHMISData(int year, int month) {
     if (query.exec()) {
         while (query.next()) {
             HMISRow row;
-            row.id            = query.value(0).toInt();
-            row.ageCategory   = query.value(1).toString();
-            row.month         = query.value(2).toInt();
-            row.year          = query.value(3).toInt();
-            row.sex           = query.value(4).toString();
+            row.id = query.value(0).toInt();
+            row.ageCategory = query.value(1).toString();
+            row.month = query.value(2).toInt();
+            row.year = query.value(3).toInt();
+            row.sex = query.value(4).toString();
             row.newAttendance = query.value(5).toString();
-            row.diagnoses     = query.value(6).toString().split(dxSeparator);
-            row.ipNumber      = query.value(7).toString();
+            row.diagnoses = query.value(6).toString().split(dxSeparator);
+            row.ipNumber = query.value(7).toString();
             rows << row;
         }
     }
@@ -311,12 +313,14 @@ bool Database::saveNewRow(const NewHMISData& data) {
 
     if (!checkQuery.exec()) {
         QMessageBox::warning(
-            nullptr, "DB ERROR", "Error checking for duplicate IP number:" + checkQuery.lastError().text());
+            nullptr, "DB ERROR",
+            "Error checking for duplicate IP number:" + checkQuery.lastError().text());
         return false;
     }
 
     if (checkQuery.next() && checkQuery.value(0).toInt() > 0) {
-        QMessageBox::warning(nullptr, "Duplicate IP Number", "IP number already exists for the given month and year.");
+        QMessageBox::warning(nullptr, "Duplicate IP Number",
+                             "IP number already exists for the given month and year.");
         return false;
     }
 
@@ -354,20 +358,19 @@ QString Database::nextIPNumber(int year, int month) {
     query.bindValue(":year", year);
     query.bindValue(":month", month);
 
-    if (query.exec()) {
-        if (query.next()) {
-            ipNumber = query.value(0).toString();
-            if (!ipNumber.isEmpty()) {
-                bool ok;
-                int ipNumberInt = ipNumber.toInt(&ok);
-                if (ok) {
-                    ipNumberInt++;  // Increment
-                    // Format with leading zeros
-                    ipNumber = QString("%1").arg(ipNumberInt, 3, 10, QChar('0'));
-                }
+    if (query.exec() && query.next()) {
+        ipNumber = query.value(0).toString();
+        if (!ipNumber.isEmpty()) {
+            bool ok;
+            int ipNumberInt = ipNumber.toInt(&ok);
+            if (ok) {
+                ipNumberInt++;  // Increment
+                // Format with leading zeros
+                ipNumber = QString("%1").arg(ipNumberInt, 3, 10, QChar('0'));
             }
         }
     }
+
     return ipNumber;
 }
 
@@ -430,7 +433,7 @@ bool Database::insertDiagnoses(const QStringList& diagnoses) {
     struct TransactionGuard {
         QSqlDatabase& db;
         bool active;
-        TransactionGuard(QSqlDatabase& d) : db(d), active(db.transaction()) {}
+        explicit TransactionGuard(QSqlDatabase& d) : db(d), active(db.transaction()) {}
         ~TransactionGuard() {
             if (active) {
                 db.rollback();
@@ -515,8 +518,9 @@ bool Database::saveNewReferral(const NewReferralData& data) {
 
 ReferralData Database::fetchReferrals(int year, int month) {
     QSqlQuery query;
-    query.prepare("SELECT id, age_category, sex, referred_to, month, year FROM referrals "
-                  "WHERE year=:year AND month=:month ORDER BY referred_to, id");
+    query.prepare(
+        "SELECT id, age_category, sex, referred_to, month, year FROM referrals "
+        "WHERE year=:year AND month=:month ORDER BY referred_to, id");
     query.bindValue(":year", year);
     query.bindValue(":month", month);
 
@@ -524,12 +528,12 @@ ReferralData Database::fetchReferrals(int year, int month) {
     if (query.exec()) {
         while (query.next()) {
             ReferralRow row;
-            row.id          = query.value(0).toInt();
+            row.id = query.value(0).toInt();
             row.ageCategory = query.value(1).toString();
-            row.sex         = query.value(2).toString();
-            row.referredTo  = query.value(3).toString();
-            row.month       = query.value(4).toInt();
-            row.year        = query.value(5).toInt();
+            row.sex = query.value(2).toString();
+            row.referredTo = query.value(3).toString();
+            row.month = query.value(4).toInt();
+            row.year = query.value(5).toInt();
             referrals << row;
         }
     }
@@ -537,10 +541,10 @@ ReferralData Database::fetchReferrals(int year, int month) {
 }
 
 int Database::latestRecordedMonth(int year, int maxMonth) {
-    auto latestInTable = [&](const QString& table) {
+    const auto latestInTable = [&](const QString& table) {
         QSqlQuery query;
-        query.prepare(QString("SELECT MAX(month) FROM %1 WHERE year=:year AND month<=:maxMonth")
-                          .arg(table));
+        query.prepare(
+            QString("SELECT MAX(month) FROM %1 WHERE year=:year AND month<=:maxMonth").arg(table));
         query.bindValue(":year", year);
         query.bindValue(":maxMonth", maxMonth);
         if (query.exec() && query.next()) {
@@ -549,7 +553,7 @@ int Database::latestRecordedMonth(int year, int maxMonth) {
         return 0;
     };
 
-    const int maxHmis      = latestInTable("hmis");
+    const int maxHmis = latestInTable("hmis");
     const int maxReferrals = latestInTable("referrals");
     return std::max(maxHmis, maxReferrals);
 }

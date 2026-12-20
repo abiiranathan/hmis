@@ -23,7 +23,7 @@ ConsultationReportWidget::ConsultationReportWidget(Database& db, QWidget* parent
     auto* toolbar = new QHBoxLayout();
     m_periodLabel = new QLabel(this);
     m_periodLabel->setStyleSheet("font-weight: bold; color: #1a5fb4;");
-    m_exportBtn   = new QPushButton("Export to DOCX", this);
+    m_exportBtn = new QPushButton("Export to DOCX", this);
     toolbar->addWidget(m_periodLabel);
     toolbar->addStretch();
     toolbar->addWidget(m_exportBtn);
@@ -37,18 +37,16 @@ ConsultationReportWidget::ConsultationReportWidget(Database& db, QWidget* parent
 }
 
 void ConsultationReportWidget::setPeriod(int year, int month) {
-    const HMISData rows       = m_db.fetchHMISData(year, month);
+    const HMISData rows = m_db.fetchHMISData(year, month);
     const ReferralData referralRows = m_db.fetchReferrals(year, month);
-    m_report                  = buildConsultationReport(rows, referralRows, year, month);
+    m_report = buildConsultationReport(rows, referralRows, year, month);
 
     const QString monthName = QLocale(QLocale::English).monthName(month, QLocale::LongFormat);
     m_periodLabel->setText(QString("Report period: %1 %2").arg(monthName).arg(year));
     refreshHtml();
 }
 
-void ConsultationReportWidget::refreshHtml() {
-    m_view->setHtml(consultationReportHtml(m_report));
-}
+void ConsultationReportWidget::refreshHtml() { m_view->setHtml(consultationReportHtml(m_report)); }
 
 void ConsultationReportWidget::exportReport() {
     if (m_report.year <= 0 || m_report.month <= 0) {

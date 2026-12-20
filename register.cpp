@@ -16,7 +16,8 @@ Register::Register(Database* db, int year, int month, QWidget* parent)
     this->setMinimumSize(QSize(1200, 700));
     headers = {"ID", "Patient ID", "Age Category", "Sex", "New Attendance", "Diagnosis"};
 
-    connect(ui->comboBoxSearch, &QComboBox::currentIndexChanged, this, &Register::onSearchTypeChanged);
+    connect(ui->comboBoxSearch, &QComboBox::currentIndexChanged, this,
+            &Register::onSearchTypeChanged);
     connect(ui->search, &QLineEdit::textChanged, this, &Register::onSearchTextChanged);
     connect(ui->tableWidget, &QTableWidget::itemChanged, this, &Register::itemChanged);
     connect(ui->btnDelete, &QPushButton::clicked, this, &Register::deleteSelectedRow);
@@ -38,9 +39,7 @@ Register::~Register() {
     delete ui;
 }
 
-void Register::hideIDColumn() {
-    ui->tableWidget->setColumnHidden(0, true);
-}
+void Register::hideIDColumn() { ui->tableWidget->setColumnHidden(0, true); }
 
 void Register::disableIDColumn() {
     // Disable editing of ID column
@@ -52,7 +51,8 @@ void Register::disableIDColumn() {
     }
 }
 
-static QVector<QPair<QString, int>> getSortedDiagnosisTotals(const StatsMap& dxMap, const QStringList& ageCategories) {
+static QVector<QPair<QString, int>> getSortedDiagnosisTotals(const StatsMap& dxMap,
+                                                             const QStringList& ageCategories) {
     QVector<QPair<QString, int>> diagnosisTotals;
     for (const auto& dxKey : dxMap.keys()) {
         int totalCount = 0;
@@ -67,15 +67,17 @@ static QVector<QPair<QString, int>> getSortedDiagnosisTotals(const StatsMap& dxM
     }
 
     std::sort(  // NOLINT
-        diagnosisTotals.begin(),
-        diagnosisTotals.end(),
-        [](const QPair<QString, int>& a, const QPair<QString, int>& b) { return a.second > b.second; });
+        diagnosisTotals.begin(), diagnosisTotals.end(),
+        [](const QPair<QString, int>& a, const QPair<QString, int>& b) {
+            return a.second > b.second;
+        });
 
     return diagnosisTotals;
 }
 
-static QList<AbstractChart*> createDiagnosisCharts(const StatsMap& dxMap, const QStringList& ageCategories,
-                                                   const QVector<QPair<QString, int>>& diagnosisTotals) {
+static QList<AbstractChart*> createDiagnosisCharts(
+    const StatsMap& dxMap, const QStringList& ageCategories,
+    const QVector<QPair<QString, int>>& diagnosisTotals) {
     QList<AbstractChart*> charts;
     int diagnosisCount = 0;
 
@@ -86,7 +88,7 @@ static QList<AbstractChart*> createDiagnosisCharts(const StatsMap& dxMap, const 
         }
 
         auto* dxChart = new BarChart(dxKey, ageCategories);
-        bool allZero  = true;
+        bool allZero = true;
 
         for (const Sex& sex : {MALE, FEMALE}) {
             std::vector<qreal> vecData;
@@ -94,10 +96,13 @@ static QList<AbstractChart*> createDiagnosisCharts(const StatsMap& dxMap, const 
                 vecData.push_back(dxMap[dxKey].value(category).value(sex, 0));
             }
 
-            if (!std::all_of(vecData.begin(), vecData.end(), [](qreal val) { return val == 0.0; })) {  // NOLINT
+            if (!std::all_of(vecData.begin(), vecData.end(),
+                             [](qreal val) { return val == 0.0; })) {  // NOLINT
                 allZero = false;
-                dxChart->addSeries(sex, vecData, (sex == MALE) ? QColor(Qt::blue) : QColor(Qt::red));
-                dxChart->setYRange(0, *std::max_element(vecData.begin(), vecData.end()) * 1.2);  // NOLINT
+                dxChart->addSeries(sex, vecData,
+                                   (sex == MALE) ? QColor(Qt::blue) : QColor(Qt::red));
+                dxChart->setYRange(
+                    0, *std::max_element(vecData.begin(), vecData.end()) * 1.2);  // NOLINT
             }
         }
 
@@ -112,7 +117,8 @@ static QList<AbstractChart*> createDiagnosisCharts(const StatsMap& dxMap, const 
     return charts;
 }
 
-static QList<AbstractChart*> createAttendanceCharts(const StatsMap& attendanceMap, const QStringList& ageCategories) {
+static QList<AbstractChart*> createAttendanceCharts(const StatsMap& attendanceMap,
+                                                    const QStringList& ageCategories) {
     QList<AbstractChart*> charts;
 
     for (const auto& key : attendanceMap.keys()) {
@@ -134,13 +140,13 @@ static QList<AbstractChart*> createAttendanceCharts(const StatsMap& attendanceMa
     return charts;
 }
 
-static void layoutCharts(Ui::Register* ui, const QList<AbstractChart*>& dxCharts,
+static void layoutCharts(const Ui::Register* ui, const QList<AbstractChart*>& dxCharts,
                          const QList<AbstractChart*>& attendanceCharts) {
     auto* mainLayout = new QVBoxLayout();
 
     mainLayout->addWidget(new QLabel("Attendance Charts"));
     auto* attendanceLayout = new QVBoxLayout();
-    for (auto* chart : attendanceCharts) {
+    for (const auto* chart : attendanceCharts) {
         auto* w = chart->widget();
         w->setMinimumSize(300, 400);
         attendanceLayout->addWidget(w);
@@ -149,7 +155,7 @@ static void layoutCharts(Ui::Register* ui, const QList<AbstractChart*>& dxCharts
 
     mainLayout->addWidget(new QLabel("Diagnosis Charts"));
     auto* diagnosisLayout = new QVBoxLayout();
-    for (auto* chart : dxCharts) {
+    for (const auto* chart : dxCharts) {
         auto* w = chart->widget();
         w->setMinimumSize(300, 400);
         diagnosisLayout->addWidget(w);
@@ -160,7 +166,7 @@ static void layoutCharts(Ui::Register* ui, const QList<AbstractChart*>& dxCharts
 }
 
 void Register::setData(const QList<HMISRow>& tableData) {
-    this->data         = tableData;
+    this->data = tableData;
     this->filteredData = tableData;
 
     buildTableWidget();
@@ -168,21 +174,19 @@ void Register::setData(const QList<HMISRow>& tableData) {
 }
 
 void Register::plotData(const StatsMap& dxMap, const StatsMap& attendanceMap) {
-    QStringList ageCategories = {ZERO_TO_TWENTY_EIGHT_DAYS,
-                                 TWENTY_NINE_DAYS_TO_FOUR_YEARS,
-                                 FIVE_TO_NINE_YEARS,
-                                 TEN_TO_NINETEEN_YEARS,
-                                 TWENTY_YEARS_AND_ABOVE};
+    const QStringList ageCategories = {ZERO_TO_TWENTY_EIGHT_DAYS, TWENTY_NINE_DAYS_TO_FOUR_YEARS,
+                                       FIVE_TO_NINE_YEARS, TEN_TO_NINETEEN_YEARS,
+                                       TWENTY_YEARS_AND_ABOVE};
 
-    auto diagnosisTotals  = getSortedDiagnosisTotals(dxMap, ageCategories);
-    auto diagnosisCharts  = createDiagnosisCharts(dxMap, ageCategories, diagnosisTotals);
-    auto attendanceCharts = createAttendanceCharts(attendanceMap, ageCategories);
+    const auto diagnosisTotals = getSortedDiagnosisTotals(dxMap, ageCategories);
+    const auto diagnosisCharts = createDiagnosisCharts(dxMap, ageCategories, diagnosisTotals);
+    const auto attendanceCharts = createAttendanceCharts(attendanceMap, ageCategories);
 
     layoutCharts(ui, diagnosisCharts, attendanceCharts);
 }
 
 void Register::onSearchTypeChanged(int /*unused*/) {
-    auto text = ui->search->text();
+    const auto text = ui->search->text();
     if (!text.isEmpty()) {
         onSearchTextChanged(text);
     }
@@ -199,15 +203,15 @@ void Register::onSearchTextChanged(const QString& text) {
 
     // filter by patient ip number
     if (ui->comboBoxSearch->currentIndex() == 0) {
-        for (HMISRow& row : data) {
+        for (const HMISRow& row : data) {
             if (row.ipNumber.startsWith(text)) {
                 filteredData << row;
             }
         }
     } else {
         // filter by diagnosis
-        for (HMISRow& row : data) {
-            for (QString& diag : row.diagnoses) {
+        for (const HMISRow& row : data) {
+            for (const QString& diag : row.diagnoses) {
                 if (diag.contains(text, Qt::CaseInsensitive)) {
                     filteredData << row;
                     break;
@@ -220,7 +224,7 @@ void Register::onSearchTextChanged(const QString& text) {
 }
 
 void Register::buildTableWidget() {
-    ui->tableWidget->setColumnCount((int)headers.size());
+    ui->tableWidget->setColumnCount(static_cast<int>(headers.size()));
 
     QHeaderView* horizontalHeader = ui->tableWidget->horizontalHeader();
     horizontalHeader->setSectionResizeMode(0, QHeaderView::Fixed);
@@ -230,7 +234,8 @@ void Register::buildTableWidget() {
     horizontalHeader->setSectionResizeMode(4, QHeaderView::Fixed);
     horizontalHeader->setSectionResizeMode(5, QHeaderView::Stretch);
 
-    horizontalHeader->setStyleSheet("font-family: Arial; font-size: 12px; background-color: lightgray;");
+    horizontalHeader->setStyleSheet(
+        "font-family: Arial; font-size: 12px; background-color: lightgray;");
 
     ui->tableWidget->setStyleSheet(
         "QHeaderView::section {font-size:12px; } "
@@ -267,13 +272,8 @@ static bool validateRowData(const QStringList& rowData, QString& error) {
 
     // Validate age category
     static const QStringList ageCategories = {
-        "0 - 28 days",
-        "29 days - 4 years",
-        "5 years",
-        "5 - 9 years",
-        "6 - 9 years",
-        "10 - 19 years",
-        "20 years and above",
+        "0 - 28 days",   "29 days - 4 years",  "5 years", "5 - 9 years", "6 - 9 years",
+        "10 - 19 years", "20 years and above",
     };
 
     if (!ageCategories.contains(rowData[2])) {
@@ -289,26 +289,26 @@ void Register::itemChanged(QTableWidgetItem* item) {
         return;
     }
 
-    auto showError = [&](const QString& msg) {
+    const auto showError = [&](const QString& msg) {
         QMessageBox::warning(this, "Validation Error", msg);
     };
 
     if (item != nullptr) {
         // Get the row of the changed item
-        int row    = item->row();
-        int column = item->column();
+        const int row = item->row();
+        const int column = item->column();
 
         // Ignore ID column
         if (column == 0) {
             return;
         }
 
-        int columnCount = ui->tableWidget->columnCount();
+        const int columnCount = ui->tableWidget->columnCount();
 
         QStringList rowData;
 
         for (int col = 0; col < columnCount; ++col) {
-            QTableWidgetItem* cellItem = ui->tableWidget->item(row, col);
+            const QTableWidgetItem* cellItem = ui->tableWidget->item(row, col);
             if (cellItem != nullptr) {
                 rowData.append(cellItem->text());
             }
@@ -322,14 +322,14 @@ void Register::itemChanged(QTableWidgetItem* item) {
 
         // Add diagnoses to file if they don't exit
         const HMISRow hmisRow = {
-            .id            = rowData[0].toInt(),
-            .ageCategory   = rowData[2],
-            .sex           = rowData[3],
+            .id = rowData[0].toInt(),
+            .ageCategory = rowData[2],
+            .sex = rowData[3],
             .newAttendance = rowData[4],
-            .diagnoses     = rowData[5].split(","),
-            .ipNumber      = rowData[1],
-            .year          = 0,  // we are not updating the year
-            .month         = 0,  // we are not updating the month
+            .diagnoses = rowData[5].split(","),
+            .ipNumber = rowData[1],
+            .year = 0,   // we are not updating the year
+            .month = 0,  // we are not updating the month
         };
 
         for (const auto& diag : hmisRow.diagnoses) {
@@ -352,10 +352,10 @@ void Register::populateTableWithData() {
     itemChangeEnabled = false;  // disable itemChanged signal during populating of table.
 
     ui->tableWidget->clearContents();
-    ui->tableWidget->setRowCount((int)filteredData.size());
+    ui->tableWidget->setRowCount(static_cast<int>(filteredData.size()));
 
     int row = 0;
-    for (HMISRow& dataRow : filteredData) {
+    for (const HMISRow& dataRow : filteredData) {
         ui->tableWidget->setItem(row, 0, new QTableWidgetItem(QString::number(dataRow.id)));
         ui->tableWidget->setItem(row, 1, new QTableWidgetItem(dataRow.ipNumber));
         ui->tableWidget->setItem(row, 2, new QTableWidgetItem(dataRow.ageCategory));
@@ -374,8 +374,7 @@ void Register::populateTableWithData() {
 
 void Register::deleteSelectedRow() {
     // Get confirmation from user
-    if (QMessageBox::question(this,
-                              "Delete Row",
+    if (QMessageBox::question(this, "Delete Row",
                               "Are you sure you want to delete the selected row?",
                               QMessageBox::Yes | QMessageBox::No) == QMessageBox::No) {
         return;
@@ -388,10 +387,10 @@ void Register::deleteSelectedRow() {
     }
 
     // Get the row of the selected item
-    int row = selectedItems[0]->row();
+    const int row = selectedItems[0]->row();
 
     // Get the ID of the selected row
-    int id = ui->tableWidget->item(row, 0)->text().toInt();
+    const int id = ui->tableWidget->item(row, 0)->text().toInt();
     if (id == 0) {
         QMessageBox::warning(this, "Error", "Invalid ID");
         return;

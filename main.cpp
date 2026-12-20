@@ -7,17 +7,17 @@
 #include "mainwindow.hpp"
 
 static QString SqlitePath(const QString& dbName) {
-    QString homeDir = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
-    QString dbPath  = homeDir + QDir::separator() + dbName;
+    const QString homeDir = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+    QString dbPath = homeDir + QDir::separator() + dbName;
     return dbPath;
 }
 
 static PostgresOptions loadPostgresOptions() {
-    QByteArray dbName   = qgetenv("PGDATABASE");
-    QByteArray host     = qgetenv("PGHOST");
-    QByteArray user     = qgetenv("PGUSER");
-    QByteArray password = qgetenv("PGPASSWORD");
-    QByteArray port     = qgetenv("PGPORT");
+    const QByteArray dbName = qgetenv("PGDATABASE");
+    QByteArray host = qgetenv("PGHOST");
+    const QByteArray user = qgetenv("PGUSER");
+    const QByteArray password = qgetenv("PGPASSWORD");
+    const QByteArray port = qgetenv("PGPORT");
 
     if (host.isEmpty()) {
         host = "127.0.0.1";
@@ -26,7 +26,7 @@ static PostgresOptions loadPostgresOptions() {
     int portInt = 5432;
     if (port.isEmpty()) {
         bool ok;
-        int newPort = port.toInt(&ok);
+        const int newPort = port.toInt(&ok);
         if (ok) {
             portInt = newPort;
         }
@@ -48,11 +48,11 @@ static PostgresOptions loadPostgresOptions() {
 }
 
 static MysqlOptions loadMysqlOptions() {
-    QByteArray dbName   = qgetenv("MYSQL_DATABASE");
-    QByteArray host     = qgetenv("MYSQL_HOST");
-    QByteArray user     = qgetenv("MYSQL_USER");
-    QByteArray password = qgetenv("MYSQL_PASSWORD");
-    QByteArray port     = qgetenv("MYSQL_PORT");
+    const QByteArray dbName = qgetenv("MYSQL_DATABASE");
+    QByteArray host = qgetenv("MYSQL_HOST");
+    const QByteArray user = qgetenv("MYSQL_USER");
+    const QByteArray password = qgetenv("MYSQL_PASSWORD");
+    const QByteArray port = qgetenv("MYSQL_PORT");
 
     if (host.isEmpty()) {
         host = "127.0.0.1";
@@ -61,7 +61,7 @@ static MysqlOptions loadMysqlOptions() {
     int portInt = 3306;
     if (!port.isEmpty()) {
         bool ok;
-        int newPort = port.toInt(&ok);
+        const int newPort = port.toInt(&ok);
         if (ok) {
             portInt = newPort;
         }
@@ -96,7 +96,7 @@ static ConnOptions loadConnOptions() {
     throw std::runtime_error("Unknown driver");
 }
 
-static void setPallete(QApplication& app) {
+static void setPallete(const QApplication& app) {
     QPalette palette;
     palette.setColor(QPalette::Window, QColor(240, 240, 240));
     palette.setColor(QPalette::WindowText, Qt::black);
@@ -114,7 +114,7 @@ static void setPallete(QApplication& app) {
 }
 
 int main(int argc, char* argv[]) {
-    QApplication app(argc, argv);
+    const QApplication app(argc, argv);
     app.setApplicationName("HMIS");
     app.setApplicationVersion("2.4.6");
     app.setOrganizationName("Yo Medical Files (U) Limited");
@@ -132,8 +132,8 @@ int main(int argc, char* argv[]) {
     QFont appFont = app.font();
     appFont.setPointSize(9);
 #ifdef Q_OS_WIN
-    const QStringList preferredFonts = {
-        "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Calibri", "Arial"};
+    const QStringList preferredFonts = {"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI",
+                                        "Calibri", "Arial"};
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const QStringList availableFamilies = QFontDatabase::families();
 #else

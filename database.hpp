@@ -33,7 +33,7 @@ struct ReferralRow {
     QString sex;
     QString referredTo;
     int month = 0;
-    int year  = 0;
+    int year = 0;
 };
 
 using ReferralData = QList<ReferralRow>;
@@ -43,7 +43,7 @@ struct NewReferralData {
     QString sex;
     QString referredTo;
     int month = 0;
-    int year  = 0;
+    int year = 0;
 };
 
 struct Diagnosis {
@@ -52,18 +52,19 @@ struct Diagnosis {
 };
 
 class Database {
-private:
+  private:
     const QString dxSeparator = "____";
 
     // Instance of the database
     QSqlDatabase db;
     ConnOptions m_connOptions;
 
-public:
+  public:
     // Default constructor
     Database();
 
-    // Connect to the database with the given options. If the connection fails, it will throw a runtime exception.
+    // Connect to the database with the given options. If the connection fails, it will throw a
+    // runtime exception.
     void Connect(const ConnOptions& options);
 
     // Create the tables. If an error occurs, it will throw a runtime exception.

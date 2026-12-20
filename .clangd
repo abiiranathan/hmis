@@ -58,7 +58,7 @@ CompileFlags:
     - "-Wno-unused-parameter" # Keep warnings about unused parameters in C++
     - "-Wno-format-nonliteral"
     - "-mno-direct-extern-access"
-    
+
 Diagnostics:
   Suppress:
     - modernize-use-nullptr
@@ -67,7 +67,8 @@ Diagnostics:
     - readability-static-accessed-through-instance
     - unused-includes
     - misc-non-private-member-variables-in-classes
-    
+    - bugprone-throwing-static-initialization # Qt global QString constants initialize at startup
+
   UnusedIncludes: "Strict" # Strict checking for unused includes
   ClangTidy:
     Add:
@@ -81,22 +82,28 @@ Diagnostics:
       - portability-*
       - readability-*
       - security-*
-      
+
     Remove:
       - fuchsia-*
       - google-*
       - zircon-*
       - abseil-*
-      - modernize-use-trailing-return-type
-      - modernize-avoid-c-arrays
       - llvm-*
       - llvmlibc-*
+      - modernize-use-trailing-return-type
+      - modernize-avoid-c-arrays
+      - modernize-use-ranges # MSVC does not support std::ranges
       - misc-use-anonymous-namespace
+      - cert-err58-cpp
+      - bugprone-easily-swappable-parameters
       - readability-magic-numbers
       - readability-identifier-length
       - readability-convert-member-functions-to-static
-      - cert-err58-cpp
-      - bugprone-easily-swappable-parameters
+      - readability-redundant-access-specifiers
+      - readability-trailing-comma
+      - readability-avoid-const-params-in-decls
+      - readability-function-cognitive-complexity
+      - readability-use-anyofallof # Suggest std::ranges algorithms unavailable on MSVC
 ---
 # Fragment specific to C source files
 If:

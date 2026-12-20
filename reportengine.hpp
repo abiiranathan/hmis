@@ -5,13 +5,14 @@
 #include <QString>
 #include <QStringList>
 #include <array>
+#include <cstdint>
 #include <optional>
 
 #include "database.hpp"
 
 constexpr int REPORT_AGE_GROUP_COUNT = 6;
 
-enum class ReportAgeGroup {
+enum class ReportAgeGroup : std::uint8_t {
     ZeroTo28Days = 0,
     Days29To4Years,
     FiveYears,
@@ -60,8 +61,8 @@ struct ReferralReport {
 };
 
 struct ConsultationReportData {
-    int year         = 0;
-    int month        = 0;
+    int year = 0;
+    int month = 0;
     ReportAttendance attendance;
     AgeSexMatrix reattendances;
     QList<SelectedCaseRow> selectedCases;
@@ -74,14 +75,14 @@ struct ConsultationReportData {
 };
 
 struct PeriodReportData {
-    int year       = 0;
+    int year = 0;
     int startMonth = 0;
-    int endMonth   = 0;
-    bool annual    = false;
+    int endMonth = 0;
+    bool annual = false;
     QList<ConsultationReportData> monthly;
     ConsultationReportData aggregate;
 
-    [[nodiscard]] int monthCount() const { return monthly.size(); }
+    [[nodiscard]] int monthCount() const { return static_cast<int>(monthly.size()); }
     [[nodiscard]] QString periodLabel() const;
     [[nodiscard]] QString reportTitle() const;
 };
@@ -94,7 +95,7 @@ QString hmis105AgeCategory(const QString& category);
 std::optional<ReportAgeGroup> reportAgeGroupFromCategory(const QString& category);
 
 class DiagnosisClassifier {
-public:
+  public:
     // Lowercase, punctuation-normalized diagnosis text with common spelling fixes.
     static QString normalize(const QString& diagnosis);
     // All report categories matched by a diagnosis (including selected-case helper keys).

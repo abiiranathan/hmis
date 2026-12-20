@@ -2,6 +2,7 @@
 #define PERIODREPORTS_H
 
 #include <QWidget>
+#include <cstdint>
 #include "database.hpp"
 #include "reportengine.hpp"
 
@@ -12,21 +13,21 @@ class QTextBrowser;
 class PeriodReportWidget : public QWidget {
     Q_OBJECT
 
-public:
-    enum class Mode { Biannual, Annual };
+  public:
+    enum class Mode : std::uint8_t { Biannual, Annual };
 
-private:
+  private:
     Database& m_db;
     Mode m_mode;
-    QLabel* m_periodLabel    = nullptr;
+    QLabel* m_periodLabel = nullptr;
     QPushButton* m_exportBtn = nullptr;
-    QTextBrowser* m_view     = nullptr;
+    QTextBrowser* m_view = nullptr;
     PeriodReportData m_report;
 
     void refreshHtml();
     void exportReport();
 
-public:
+  public:
     explicit PeriodReportWidget(Database& db, Mode mode, QWidget* parent = nullptr);
 
     void setPeriod(int year, int month);

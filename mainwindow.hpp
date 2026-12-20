@@ -13,16 +13,8 @@
 #include "register.hpp"
 
 const QStringList diagnosisTableHeaders = {
-    "0 - 28d(M)",
-    "0 - 28d(F)",
-    "29d - 4yrs(M)",
-    "29d - 4yrs(F)",
-    "5 - 9yrs(M)",
-    "5 - 9yrs(F)",
-    "10 - 19yrs(M)",
-    "10 - 19yrs(F)",
-    ">=20yrs(M)",
-    ">=20yrs(F)",
+    "0 - 28d(M)",  "0 - 28d(F)",    "29d - 4yrs(M)", "29d - 4yrs(F)", "5 - 9yrs(M)",
+    "5 - 9yrs(F)", "10 - 19yrs(M)", "10 - 19yrs(F)", ">=20yrs(M)",    ">=20yrs(F)",
 };
 
 QT_BEGIN_NAMESPACE
@@ -40,8 +32,8 @@ class MainWindow : public QMainWindow {
     Ui::MainWindow* ui;
     Database db;
     ConsultationReportWidget* consultationReport = nullptr;
-    PeriodReportWidget* biAnnualReport           = nullptr;
-    PeriodReportWidget* annualReport             = nullptr;
+    PeriodReportWidget* biAnnualReport = nullptr;
+    PeriodReportWidget* annualReport = nullptr;
     QList<Diagnosis> diagnoses;
     QStringList diagnosisNames;
 
@@ -70,14 +62,14 @@ class MainWindow : public QMainWindow {
     void setDiagnosisTableItem(int row, int column, int number);
     void setAttendenceTableItem(int row, int column, int number);
 
-public:
-    MainWindow(Database& conn, QWidget* parent = nullptr);
+  public:
+    explicit MainWindow(Database& conn, QWidget* parent = nullptr);
     ~MainWindow() override;
 
     // public members
     void filterDiagnoses(const QString& query);
 
-private slots:
+  private slots:
     void onResetForm();
     void onSave();
     void onSaveReferral();

@@ -116,7 +116,7 @@ static void setPallete(const QApplication& app) {
 int main(int argc, char* argv[]) {
     const QApplication app(argc, argv);
     app.setApplicationName("HMIS");
-    app.setApplicationVersion("2.5.0");
+    app.setApplicationVersion("2.5.2");
     app.setOrganizationName("Yo Medical Files (U) Limited");
     app.setOrganizationDomain("yomedicalfiles.com");
     app.setApplicationDisplayName("HMIS");

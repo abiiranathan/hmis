@@ -42,6 +42,7 @@ set(PROJECT_SOURCES
     mainwindow.hpp
     mainwindow.ui
     HMISRow.hpp
+    AntenatalVisit.hpp
     Resources.qrc
     diagnoses.txt
     register.ui
@@ -58,6 +59,10 @@ set(PROJECT_SOURCES
     consultationreport.cpp
     periodreports.hpp
     periodreports.cpp
+    antenatalreport.hpp
+    antenatalreport.cpp
+    antenatalcare.hpp
+    antenatalcare.cpp
     docxexport.hpp
     docxexport.cpp
     charts.hpp

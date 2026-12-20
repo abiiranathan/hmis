@@ -5,6 +5,7 @@
 
 struct ConsultationReportData;
 struct PeriodReportData;
+struct AntenatalReportData;
 
 // Writes reports as self-contained .docx packages.
 bool exportConsultationReportToDocx(const QString& filePath, const ConsultationReportData& report,
@@ -13,5 +14,7 @@ bool exportBiannualReportToDocx(const QString& filePath, const PeriodReportData&
                                 QString* errorMessage = nullptr);
 bool exportAnnualReportToDocx(const QString& filePath, const PeriodReportData& report,
                               QString* errorMessage = nullptr);
+bool exportAntenatalReportToDocx(const QString& filePath, const AntenatalReportData& report,
+                                 QString* errorMessage = nullptr);
 
 #endif  // DOCXEXPORT_H

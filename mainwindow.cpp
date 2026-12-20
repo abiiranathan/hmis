@@ -11,6 +11,7 @@
 
 #include "./ui_mainwindow.h"
 
+#include "antenatalcare.hpp"
 #include "consultationreport.hpp"
 #include "mainwindow.hpp"
 #include "periodreports.hpp"
@@ -49,6 +50,9 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
 
     annualReport = new PeriodReportWidget(db, PeriodReportWidget::Mode::Annual, tabs);
     tabs->addTab(annualReport, "Annual Report");
+
+    auto* antenatalCare = new AntenatalCareWidget(db, tabs);
+    tabs->addTab(antenatalCare, "Antenatal Care");
     setCentralWidget(tabs);
 
     connect(tabs, &QTabWidget::currentChanged, this,
@@ -177,12 +181,20 @@ void MainWindow::initUI() {
 
     initializeTableWidget(ui->tableDiagnoses, static_cast<int>(diagnosisNames.size()));
     ui->tableDiagnoses->setStyleSheet(
-        "QHeaderView::section {font-size:10px;background-color: white; "
-        "color:black; } ");
+        "QTableWidget::item { padding: 0px 2px; } "
+        "QHeaderView::section {font-size:10px; background-color: white; color:black; "
+        "padding: 0px 2px; }");
+
+    QFont diagnosisFont = ui->tableDiagnoses->font();
+    diagnosisFont.setPointSize(10);
+    ui->tableDiagnoses->setFont(diagnosisFont);
+    ui->tableDiagnoses->verticalHeader()->setDefaultSectionSize(20);
+    ui->tableDiagnoses->verticalHeader()->setMinimumSectionSize(18);
 
     QHeaderView* horizontal_header = ui->tableDiagnoses->horizontalHeader();
     horizontal_header->setStyleSheet(
-        "QHeaderView::section {font-size:9px; background-color: beige; color:purple;}");
+        "QHeaderView::section {font-size:9px; padding: 0px 2px; "
+        "background-color: beige; color:purple;}");
 
     // create vetical header labels for attendances
     const QStringList vHeaders = {"NEW ATTENDANCE", "RE-ATTENDANCE"};
@@ -439,7 +451,7 @@ void MainWindow::setDiagnosisTableItem(int row, int column, int number) {
     }
     item->setText(QString::number(number));
     if (number > 0) {
-        static const QFont boldFont("Arial", 9, QFont::Bold);
+        static const QFont boldFont("Arial", 10, QFont::Bold);
         item->setFont(boldFont);
     } else {
         item->setData(Qt::FontRole, QVariant());

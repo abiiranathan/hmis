@@ -1,6 +1,7 @@
 #include "database.hpp"
 #include <qmessagebox.h>
 
+#include <QDate>
 #include <QDir>
 #include <QFileDialog>
 #include <QHash>
@@ -157,6 +158,46 @@ void Database::createSchema() {
     if (!query.exec(referralQuery)) {
         throw std::runtime_error("Error creating referrals table: " +
                                  query.lastError().text().toStdString());
+    }
+
+    const auto antenatalTableSql = [&primaryKeyDef] {
+        return "CREATE TABLE IF NOT EXISTS antenatal_visits (" + primaryKeyDef + ", " +
+               "serial_no TEXT NOT NULL, client_no TEXT NOT NULL, date_recorded TEXT NOT NULL, "
+               "anc_visit TEXT NOT NULL, referral_status TEXT NOT NULL, ipt_dose TEXT, iron TEXT, "
+               "folic_acid TEXT, free_llin TEXT, syphilis TEXT NOT NULL, pmtct_code TEXT NOT NULL, "
+               "art TEXT)";
+    };
+
+    if (!query.exec(antenatalTableSql())) {
+        throw std::runtime_error("Error creating antenatal_visits table: " +
+                                 query.lastError().text().toStdString());
+    }
+
+    // Migrate the older, more detailed ANC table if it exists.
+    QSqlQuery columnCheck;
+    if (!columnCheck.exec("SELECT referral_status FROM antenatal_visits WHERE 1=0")) {
+        if (!query.exec("ALTER TABLE antenatal_visits RENAME TO antenatal_visits_legacy")) {
+            throw std::runtime_error("Error migrating antenatal_visits table: " +
+                                     query.lastError().text().toStdString());
+        }
+        if (!query.exec(antenatalTableSql())) {
+            throw std::runtime_error("Error re-creating antenatal_visits table: " +
+                                     query.lastError().text().toStdString());
+        }
+        const QString migrateQuery =
+            "INSERT INTO antenatal_visits (serial_no, client_no, date_recorded, anc_visit, "
+            "referral_status, ipt_dose, iron, folic_acid, free_llin, syphilis, pmtct_code, art) "
+            "SELECT serial_no, client_no, date_recorded, anc_visit, referal_status, ipt_dose, "
+            "iron, folic_acid, free_llin, syphilis, pmtct_code, art "
+            "FROM antenatal_visits_legacy";
+        if (!query.exec(migrateQuery)) {
+            throw std::runtime_error("Error copying antenatal_visits data: " +
+                                     query.lastError().text().toStdString());
+        }
+        if (!query.exec("DROP TABLE antenatal_visits_legacy")) {
+            throw std::runtime_error("Error removing legacy antenatal_visits table: " +
+                                     query.lastError().text().toStdString());
+        }
     }
 }
 
@@ -556,6 +597,72 @@ int Database::latestRecordedMonth(int year, int maxMonth) {
     const int maxHmis = latestInTable("hmis");
     const int maxReferrals = latestInTable("referrals");
     return std::max(maxHmis, maxReferrals);
+}
+
+bool Database::saveAntenatalVisit(const AntenatalVisit& visit) {
+    QSqlQuery query;
+    query.prepare(
+        "INSERT INTO antenatal_visits (serial_no, client_no, date_recorded, anc_visit, "
+        "referral_status, ipt_dose, iron, folic_acid, free_llin, syphilis, pmtct_code, art) "
+        "VALUES (:serial_no, :client_no, :date_recorded, :anc_visit, :referral_status, :ipt_dose, "
+        ":iron, :folic_acid, :free_llin, :syphilis, :pmtct_code, :art)");
+
+    query.bindValue(":serial_no", visit.serialNo);
+    query.bindValue(":client_no", visit.clientNo);
+    query.bindValue(":date_recorded", visit.dateRecorded);
+    query.bindValue(":anc_visit", visit.ancVisit);
+    query.bindValue(":referral_status", visit.referralStatus);
+    query.bindValue(":ipt_dose", visit.iptDose);
+    query.bindValue(":iron", visit.iron);
+    query.bindValue(":folic_acid", visit.folicAcid);
+    query.bindValue(":free_llin", visit.freeLlin);
+    query.bindValue(":syphilis", visit.syphilis);
+    query.bindValue(":pmtct_code", visit.pmtctCode);
+    query.bindValue(":art", visit.art);
+
+    if (!query.exec()) {
+        qWarning() << "Database error while inserting antenatal visit:" << query.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+AntenatalData Database::fetchAntenatalVisits(int year, int month) {
+    QSqlQuery query;
+    query.prepare(
+        "SELECT id, serial_no, client_no, date_recorded, anc_visit, referral_status, ipt_dose, "
+        "iron, folic_acid, free_llin, syphilis, pmtct_code, art "
+        "FROM antenatal_visits WHERE date_recorded >= :start AND date_recorded < :end "
+        "ORDER BY date_recorded, id");
+    const QDate start(year, month, 1);
+    query.bindValue(":start", start.toString(Qt::ISODate));
+    query.bindValue(":end", start.addMonths(1).toString(Qt::ISODate));
+
+    AntenatalData visits;
+    if (!query.exec()) {
+        qWarning() << "Failed to fetch antenatal visits:" << query.lastError().text();
+        return visits;
+    }
+
+    while (query.next()) {
+        AntenatalVisit visit;
+        int column = 0;
+        visit.id = query.value(column++).toInt();
+        visit.serialNo = query.value(column++).toString();
+        visit.clientNo = query.value(column++).toString();
+        visit.dateRecorded = query.value(column++).toString();
+        visit.ancVisit = query.value(column++).toString();
+        visit.referralStatus = query.value(column++).toString();
+        visit.iptDose = query.value(column++).toString();
+        visit.iron = query.value(column++).toString();
+        visit.folicAcid = query.value(column++).toString();
+        visit.freeLlin = query.value(column++).toString();
+        visit.syphilis = query.value(column++).toString();
+        visit.pmtctCode = query.value(column++).toString();
+        visit.art = query.value(column++).toString();
+        visits << visit;
+    }
+    return visits;
 }
 
 bool Database::deleteHMISRow(int id) {

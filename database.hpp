@@ -10,6 +10,7 @@
 #include <utility>
 #include <variant>
 
+#include "AntenatalVisit.hpp"
 #include "HMISRow.hpp"
 #include "databaseOptions.hpp"
 
@@ -94,6 +95,10 @@ class Database {
     bool saveNewReferral(const NewReferralData& data);
     ReferralData fetchReferrals(int year, int month);
     int latestRecordedMonth(int year, int maxMonth);
+
+    // Antenatal care
+    bool saveAntenatalVisit(const AntenatalVisit& visit);
+    AntenatalData fetchAntenatalVisits(int year, int month);
 
     // Working with diagnoses
     // =================================

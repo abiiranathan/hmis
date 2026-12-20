@@ -11,6 +11,7 @@
 #include <array>
 #include <functional>
 
+#include "antenatalreport.hpp"
 #include "reportengine.hpp"
 
 namespace {
@@ -993,6 +994,75 @@ bool writeStoredZip(const QString& filePath, const QList<ZipEntry>& entries,
     return true;
 }
 
+QString buildAntenatalDocumentXml(const AntenatalReportData& report) {
+    QString body;
+    body += paragraphXml("ANTENATAL CARE REPORT", true, true, true, 28, false, 0);
+    body += paragraphXml("Reporting month: " + report.periodLabel(), true, false, false, 22, false,
+                         240);
+    body += paragraphXml("ANC Indicators", false, true, false, 24, false, 120);
+
+    const QVector<int> indicatorWidths = {11500, 4000};
+    QString indicatorRows =
+        "<w:tr>" + cellXml("INDICATOR", indicatorWidths[0], 1, false, true, 18, true) +
+        cellXml("COUNT", indicatorWidths[1], 1, true, true, 18, true) + "</w:tr>";
+    for (const AntenatalIndicator& indicator : antenatalIndicators(report)) {
+        indicatorRows +=
+            "<w:tr>" + cellXml(indicator.label, indicatorWidths[0], 1, false, false, 18) +
+            cellXml(numberText(indicator.count), indicatorWidths[1], 1, true, false, 18) +
+            "</w:tr>";
+    }
+    body += tableXml(indicatorWidths, indicatorRows);
+    body += emptyParagraphXml();
+
+    body +=
+        paragraphXml("ANC Register — " + report.periodLabel(), false, true, false, 24, false, 120);
+    const QVector<int> recordWidths = {1000, 900,  1000, 900,  1200, 1100,
+                                       900,  1000, 1000, 1200, 1200, 4100};
+    int totalRecordWidth = 0;
+    for (const int width : recordWidths) {
+        totalRecordWidth += width;
+    }
+
+    QString recordRows = "<w:tr>" + cellXml("DATE", recordWidths[0], 1, true, true, 14, true) +
+                         cellXml("SERIAL", recordWidths[1], 1, true, true, 14, true) +
+                         cellXml("CLIENT NO", recordWidths[2], 1, true, true, 14, true) +
+                         cellXml("ANC VISIT", recordWidths[3], 1, true, true, 14, true) +
+                         cellXml("REFERRAL", recordWidths[4], 1, true, true, 14, true) +
+                         cellXml("IPT DOSE", recordWidths[5], 1, true, true, 14, true) +
+                         cellXml("IRON", recordWidths[6], 1, true, true, 14, true) +
+                         cellXml("FOLIC ACID", recordWidths[7], 1, true, true, 14, true) +
+                         cellXml("FREE LLIN", recordWidths[8], 1, true, true, 14, true) +
+                         cellXml("SYPHILIS", recordWidths[9], 1, true, true, 14, true) +
+                         cellXml("PMTCT", recordWidths[10], 1, true, true, 14, true) +
+                         cellXml("ART REGIMEN", recordWidths[11], 1, true, true, 14, true) +
+                         "</w:tr>";
+
+    if (report.records.isEmpty()) {
+        recordRows += "<w:tr>" +
+                      cellXml("No antenatal care records were recorded for this month.",
+                              totalRecordWidth, 12, true, false, 16) +
+                      "</w:tr>";
+    } else {
+        for (const AntenatalVisit& visit : report.records) {
+            recordRows += "<w:tr>" +
+                          cellXml(visit.dateRecorded, recordWidths[0], 1, true, false, 12) +
+                          cellXml(visit.serialNo, recordWidths[1], 1, true, false, 12) +
+                          cellXml(visit.clientNo, recordWidths[2], 1, true, false, 12) +
+                          cellXml(visit.ancVisit, recordWidths[3], 1, true, false, 12) +
+                          cellXml(visit.referralStatus, recordWidths[4], 1, true, false, 12) +
+                          cellXml(visit.iptDose, recordWidths[5], 1, true, false, 12) +
+                          cellXml(visit.iron, recordWidths[6], 1, true, false, 12) +
+                          cellXml(visit.folicAcid, recordWidths[7], 1, true, false, 12) +
+                          cellXml(visit.freeLlin, recordWidths[8], 1, true, false, 12) +
+                          cellXml(visit.syphilis, recordWidths[9], 1, true, false, 12) +
+                          cellXml(visit.pmtctCode, recordWidths[10], 1, true, false, 12) +
+                          cellXml(visit.art, recordWidths[11], 1, false, false, 12) + "</w:tr>";
+        }
+    }
+    body += tableXml(recordWidths, recordRows);
+    return wrapDocumentXml(body, true);
+}
+
 }  // namespace
 
 bool exportConsultationReportToDocx(const QString& filePath, const ConsultationReportData& report,
@@ -1030,6 +1100,20 @@ bool exportAnnualReportToDocx(const QString& filePath, const PeriodReportData& r
         ZipEntry{.name = QByteArray("_rels/.rels"), .data = rootRelsXml().toUtf8()},
         ZipEntry{.name = QByteArray("word/document.xml"),
                  .data = buildAnnualDocumentXml(report).toUtf8()},
+        ZipEntry{.name = QByteArray("word/_rels/document.xml.rels"),
+                 .data = documentRelsXml().toUtf8()},
+        ZipEntry{.name = QByteArray("word/styles.xml"), .data = stylesXml().toUtf8()},
+    };
+    return writeStoredZip(filePath, entries, errorMessage);
+}
+
+bool exportAntenatalReportToDocx(const QString& filePath, const AntenatalReportData& report,
+                                 QString* errorMessage) {
+    const QList<ZipEntry> entries = {
+        ZipEntry{.name = QByteArray("[Content_Types].xml"), .data = contentTypesXml().toUtf8()},
+        ZipEntry{.name = QByteArray("_rels/.rels"), .data = rootRelsXml().toUtf8()},
+        ZipEntry{.name = QByteArray("word/document.xml"),
+                 .data = buildAntenatalDocumentXml(report).toUtf8()},
         ZipEntry{.name = QByteArray("word/_rels/document.xml.rels"),
                  .data = documentRelsXml().toUtf8()},
         ZipEntry{.name = QByteArray("word/styles.xml"), .data = stylesXml().toUtf8()},

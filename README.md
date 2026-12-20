@@ -15,6 +15,7 @@ If you are interested in a complete hospital system, check out **[Eclinic HMS](h
 - [x] Auto-generate HMIS 105 report for attendances and diagnoses
 - [x] View stored report depending on the selected month.
 - [x] Register new diagnoses (even those not on standard HMIS 105 forms)
+- [x] Antenatal care register with monthly ANC indicators and DOCX export
 - [x] Use **sqlite3**, **mysql** or **postgresql** databases.
 - [x] Ready to use Installers for the Windows x64 and Linux x64 app image.
 

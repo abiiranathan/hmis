@@ -493,6 +493,9 @@
            <property name="text">
             <string>HIDE EMPTY ROWS</string>
            </property>
+           <property name="checked">
+            <bool>true</bool>
+           </property>
           </widget>
          </item>
          <item>
@@ -570,10 +573,6 @@
    </property>
    <property name="windowTitle">
     <string>toolBar</string>
-   </property>
-   <property name="styleSheet">
-    <string notr="true">color: rgb(246, 245, 244);
-background-color: rgb(26, 95, 180);</string>
    </property>
    <property name="movable">
     <bool>false</bool>

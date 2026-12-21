@@ -110,6 +110,7 @@ void AntenatalCareWidget::buildUi() {
     auto* buttonRow = new QHBoxLayout();
     m_resetBtn = new QPushButton("Reset Form", leftPanel);
     m_saveBtn = new QPushButton("Save ANC Record", leftPanel);
+    m_saveBtn->setObjectName("primaryButton");
     m_saveBtn->setDefault(true);
     buttonRow->addWidget(m_resetBtn);
     buttonRow->addStretch();
@@ -137,7 +138,6 @@ void AntenatalCareWidget::buildForm(QWidget* formContainer) {
     auto* formLayout = static_cast<QVBoxLayout*>(formContainer->layout());
 
     auto* group = new QGroupBox("ANC Record", formContainer);
-    group->setStyleSheet("QGroupBox { font-weight: bold; }");
     auto* form = new QFormLayout(group);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);

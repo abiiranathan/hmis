@@ -67,9 +67,6 @@
         <layout class="QHBoxLayout" name="horizontalLayout">
          <item>
           <widget class="QLabel" name="registerLabel">
-           <property name="styleSheet">
-            <string notr="true">font: 700 12pt &quot;Serif&quot;;</string>
-           </property>
            <property name="text">
             <string>HMIS REGISTER</string>
            </property>

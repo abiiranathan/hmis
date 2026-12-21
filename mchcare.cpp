@@ -151,6 +151,7 @@ void MchCareWidget::buildUi() {
     toolbar->addStretch();
 
     m_saveBtn = new QPushButton("Save MCH Report", this);
+    m_saveBtn->setObjectName("primaryButton");
     m_saveBtn->setDefault(true);
     m_exportBtn = new QPushButton("Export to DOCX", this);
     toolbar->addWidget(m_saveBtn);
@@ -161,10 +162,10 @@ void MchCareWidget::buildUi() {
     splitter->setChildrenCollapsible(false);
 
     m_formTabs = new QTabWidget(splitter);
-    QWidget* fpTab = makeScrollTab(m_formTabs, "FP, ANC & Maternity");
+    QWidget* fpTab = makeScrollTab(m_formTabs, "FP, ANC && Maternity");
     QWidget* yccTab = makeScrollTab(m_formTabs, "YCC Attendance");
     QWidget* immunizationTab = makeScrollTab(m_formTabs, "Immunization");
-    QWidget* screeningTab = makeScrollTab(m_formTabs, "Screening & Narrative");
+    QWidget* screeningTab = makeScrollTab(m_formTabs, "Screening && Narrative");
 
     buildFamilyPlanningTab(fpTab);
     buildYccAttendanceTab(yccTab);

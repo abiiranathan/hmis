@@ -4,6 +4,7 @@
 #include <QFontDatabase>
 #include <QMessageBox>
 #include <QStandardPaths>
+#include "appstyle.hpp"
 #include "mainwindow.hpp"
 
 static QString SqlitePath(const QString& dbName) {
@@ -96,27 +97,28 @@ static ConnOptions loadConnOptions() {
     throw std::runtime_error("Unknown driver");
 }
 
-static void setPallete(const QApplication& app) {
+static void setPallete(QApplication& app) {
     QPalette palette;
-    palette.setColor(QPalette::Window, QColor(240, 240, 240));
-    palette.setColor(QPalette::WindowText, Qt::black);
+    palette.setColor(QPalette::Window, QColor(238, 243, 247));
+    palette.setColor(QPalette::WindowText, QColor(30, 41, 59));
     palette.setColor(QPalette::Base, Qt::white);
-    palette.setColor(QPalette::AlternateBase, QColor(245, 245, 245));
-    palette.setColor(QPalette::ToolTipBase, Qt::white);
-    palette.setColor(QPalette::ToolTipText, Qt::black);
-    palette.setColor(QPalette::Text, Qt::black);
-    palette.setColor(QPalette::Button, QColor(240, 240, 240));
-    palette.setColor(QPalette::ButtonText, Qt::black);
-    palette.setColor(QPalette::Link, QColor(0, 120, 215));
-    palette.setColor(QPalette::Highlight, QColor(0, 120, 215));
+    palette.setColor(QPalette::AlternateBase, QColor(248, 250, 252));
+    palette.setColor(QPalette::ToolTipBase, QColor(15, 23, 42));
+    palette.setColor(QPalette::ToolTipText, QColor(248, 250, 252));
+    palette.setColor(QPalette::Text, QColor(30, 41, 59));
+    palette.setColor(QPalette::Button, Qt::white);
+    palette.setColor(QPalette::ButtonText, QColor(30, 41, 59));
+    palette.setColor(QPalette::Link, QColor(15, 118, 110));
+    palette.setColor(QPalette::Highlight, QColor(15, 118, 110));
     palette.setColor(QPalette::HighlightedText, Qt::white);
+    palette.setColor(QPalette::PlaceholderText, QColor(148, 163, 184));
     app.setPalette(palette);
 }
 
 int main(int argc, char* argv[]) {
-    const QApplication app(argc, argv);
+    QApplication app(argc, argv);
     app.setApplicationName("HMIS");
-    app.setApplicationVersion("2.5.2");
+    app.setApplicationVersion("2.6.0");
     app.setOrganizationName("Yo Medical Files (U) Limited");
     app.setOrganizationDomain("yomedicalfiles.com");
     app.setApplicationDisplayName("HMIS");
@@ -148,8 +150,9 @@ int main(int argc, char* argv[]) {
 #endif
     app.setFont(appFont);
 
-    // Set application palette
+    // Set application palette and stylesheet
     setPallete(app);
+    app.setStyleSheet(applicationStyleSheet());
 
     Database db;
 

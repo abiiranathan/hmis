@@ -30,7 +30,6 @@ Register::Register(Database* db, int year, int month, QWidget* parent)
     }
 
     ui->registerLabel->setText("HMIS REGISTER: " + monthStr + "/" + QString::number(year));
-    ui->registerLabel->setStyleSheet("font-size: 20px; font-weight: bold; color: blue;");
     itemChangeEnabled = false;
 }
 
@@ -234,13 +233,9 @@ void Register::buildTableWidget() {
     horizontalHeader->setSectionResizeMode(4, QHeaderView::Fixed);
     horizontalHeader->setSectionResizeMode(5, QHeaderView::Stretch);
 
-    horizontalHeader->setStyleSheet(
-        "font-family: Arial; font-size: 12px; background-color: lightgray;");
+    horizontalHeader->setStyleSheet("font-family: Arial; font-size: 12px;");
 
-    ui->tableWidget->setStyleSheet(
-        "QHeaderView::section {font-size:12px; } "
-        "QHeaderView::section:nth-of-type(odd) { "
-        "background-color: beige; color:purple; }");
+    ui->tableWidget->setStyleSheet("QHeaderView::section { font-size: 12px; }");
 
     // Allow editing via double click.
     ui->tableWidget->setEditTriggers(QAbstractItemView::DoubleClicked);

@@ -67,15 +67,12 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
     auto* sidebarSplitter = new QSplitter(Qt::Horizontal, ui->frame);
     sidebarSplitter->setObjectName("sidebarSplitter");
     sidebarSplitter->setChildrenCollapsible(true);
-    sidebarSplitter->setCollapsible(0, true);
-    sidebarSplitter->setCollapsible(1, false);
     sidebarSplitter->setHandleWidth(6);
-    sidebarSplitter->setStyleSheet(
-        "QSplitter::handle { background-color: #cbd5e1; }"
-        "QSplitter::handle:hover { background-color: #0f766e; }");
     sidebarSplitter->setToolTip("Drag to resize or collapse the sidebar");
     sidebarSplitter->addWidget(ui->sidebar);
     sidebarSplitter->addWidget(rightPanel);
+    sidebarSplitter->setCollapsible(0, true);
+    sidebarSplitter->setCollapsible(1, false);
     sidebarSplitter->setStretchFactor(0, 0);
     sidebarSplitter->setStretchFactor(1, 1);
     sidebarSplitter->setSizes({340, 900});
@@ -216,25 +213,19 @@ void MainWindow::initUI() {
     }
 
     initializeTableWidget(ui->tableAttendances, 2);
-    ui->tableAttendances->setStyleSheet(
-        "QHeaderView::section {font-size:12px; } "
-        "QHeaderView::section:nth-of-type(odd) { "
-        "background-color: beige; color:purple; }");
+    ui->tableAttendances->setStyleSheet("QHeaderView::section { font-size: 12px; }");
+    ui->tableAttendances->verticalHeader()->setDefaultSectionSize(22);
     ui->tableAttendances->setMaximumHeight(74);
 
     initializeTableWidget(ui->tableReferrals, 0);
-    ui->tableReferrals->setStyleSheet(
-        "QHeaderView::section {font-size:12px; } "
-        "QHeaderView::section:nth-of-type(odd) { "
-        "background-color: beige; color:purple; }");
+    ui->tableReferrals->setStyleSheet("QHeaderView::section { font-size: 12px; }");
     ui->tableReferrals->verticalHeader()->setDefaultSectionSize(22);
     ui->tableReferrals->setMaximumHeight(72);
 
     initializeTableWidget(ui->tableDiagnoses, static_cast<int>(diagnosisNames.size()));
     ui->tableDiagnoses->setStyleSheet(
         "QTableWidget::item { padding: 0px 2px; } "
-        "QHeaderView::section {font-size:14px; background-color: white; color:black; "
-        "padding: 0px 2px; }");
+        "QHeaderView::section { font-size: 14px; padding: 0px 2px; }");
 
     QFont diagnosisFont = ui->tableDiagnoses->font();
     diagnosisFont.setPointSize(13);
@@ -244,8 +235,7 @@ void MainWindow::initUI() {
 
     QHeaderView* horizontal_header = ui->tableDiagnoses->horizontalHeader();
     horizontal_header->setStyleSheet(
-        "QHeaderView::section {font-size:11px; padding: 0px 2px; "
-        "background-color: beige; color:purple;}");
+        "QHeaderView::section { font-size: 11px; padding: 0px 2px; }");
 
     // create vetical header labels for attendances
     const QStringList vHeaders = {"NEW ATTENDANCE", "RE-ATTENDANCE"};
@@ -440,8 +430,7 @@ void MainWindow::initializeTableWidget(QTableWidget* w, int rowCount) {
         horizontalHeader->setSectionResizeMode(col, QHeaderView::Stretch);
     }
 
-    horizontalHeader->setStyleSheet(
-        "font-family: Arial; font-size: 12px; background-color: lightgray;");
+    horizontalHeader->setStyleSheet("font-family: Arial; font-size: 12px;");
 
     w->setEditTriggers(QAbstractItemView::NoEditTriggers);  // Disable cell editing
     w->setAlternatingRowColors(true);

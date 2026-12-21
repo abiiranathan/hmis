@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.30)
 
-project(HMIS VERSION 2.5.2 LANGUAGES CXX)
+project(HMIS VERSION 2.6.0 LANGUAGES CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -37,6 +37,8 @@ find_package(QT NAMES Qt6 Qt5 COMPONENTS Core Widgets Sql Charts REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Core Widgets Sql Charts REQUIRED)
 
 set(PROJECT_SOURCES
+    CMakeLists.txt
+    appstyle.hpp
     main.cpp
     mainwindow.cpp
     mainwindow.hpp

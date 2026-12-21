@@ -83,7 +83,6 @@ class MainWindow : public QMainWindow {
     void onDateChanged(const QDate& date);
     void onPreviousMonth();
     void onNextMonth();
-    void onToggleSidebar(bool toggled);
     void onViewRegister();
     void onExit();
     void toggleHideEmptyHiagnoses(Qt::CheckState state);

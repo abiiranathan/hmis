@@ -11,6 +11,7 @@ struct AntenatalVisit {
 
     QString serialNo;
     QString clientNo;
+    int age = 0;
     QString dateRecorded;
 
     QString ancVisit;

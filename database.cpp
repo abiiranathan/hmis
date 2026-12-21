@@ -5,6 +5,8 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QHash>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QMessageBox>
 #include <QSet>
 #include <QStringList>
@@ -162,7 +164,8 @@ void Database::createSchema() {
 
     const auto antenatalTableSql = [&primaryKeyDef] {
         return "CREATE TABLE IF NOT EXISTS antenatal_visits (" + primaryKeyDef + ", " +
-               "serial_no TEXT NOT NULL, client_no TEXT NOT NULL, date_recorded TEXT NOT NULL, "
+               "serial_no TEXT NOT NULL, client_no TEXT NOT NULL, age INTEGER NOT NULL DEFAULT 0, "
+               "date_recorded TEXT NOT NULL, "
                "anc_visit TEXT NOT NULL, referral_status TEXT NOT NULL, ipt_dose TEXT, iron TEXT, "
                "folic_acid TEXT, free_llin TEXT, syphilis TEXT NOT NULL, pmtct_code TEXT NOT NULL, "
                "art TEXT)";
@@ -198,6 +201,24 @@ void Database::createSchema() {
             throw std::runtime_error("Error removing legacy antenatal_visits table: " +
                                      query.lastError().text().toStdString());
         }
+    }
+
+    // Add age to existing antenatal tables (needed by the MCH age breakdown).
+    QSqlQuery ageColumnCheck;
+    if (!ageColumnCheck.exec("SELECT age FROM antenatal_visits WHERE 1=0")) {
+        if (!query.exec("ALTER TABLE antenatal_visits ADD COLUMN age INTEGER NOT NULL DEFAULT 0")) {
+            throw std::runtime_error("Error adding age column to antenatal_visits table: " +
+                                     query.lastError().text().toStdString());
+        }
+    }
+
+    const QString mchReportQuery =
+        "CREATE TABLE IF NOT EXISTS mch_reports (" + primaryKeyDef + ", " +
+        "year int NOT NULL, month int NOT NULL, data TEXT NOT NULL, UNIQUE(year, month))";
+
+    if (!query.exec(mchReportQuery)) {
+        throw std::runtime_error("Error creating mch_reports table: " +
+                                 query.lastError().text().toStdString());
     }
 }
 
@@ -539,6 +560,176 @@ bool Database::diagnosisExists(const QString& name) {
     return false;
 }
 
+bool Database::renameDiagnosis(int id, const QString& newName) {
+    const QString trimmed = newName.trimmed();
+    if (trimmed.isEmpty()) {
+        return false;
+    }
+
+    QSqlQuery lookup;
+    lookup.prepare("SELECT name FROM diagnoses WHERE id = :id");
+    lookup.bindValue(":id", id);
+    if (!lookup.exec()) {
+        qWarning() << "Failed to look up diagnosis:" << lookup.lastError();
+        return false;
+    }
+    if (!lookup.next()) {
+        return false;
+    }
+    const QString oldName = lookup.value(0).toString();
+    if (trimmed == oldName) {
+        return true;
+    }
+
+    const QString normalizedNew = normalizeDiagnosisName(trimmed);
+    QSqlQuery allDiagnoses;
+    if (!allDiagnoses.exec("SELECT id, name FROM diagnoses")) {
+        qWarning() << "Failed to check diagnosis duplicates:" << allDiagnoses.lastError();
+        return false;
+    }
+    while (allDiagnoses.next()) {
+        if (allDiagnoses.value(0).toInt() != id &&
+            normalizeDiagnosisName(allDiagnoses.value(1).toString()) == normalizedNew) {
+            return false;
+        }
+    }
+
+    if (!db.transaction()) {
+        qWarning() << "RenameDiagnosis: Failed to start transaction:" << db.lastError();
+        return false;
+    }
+    const auto rollback = [&] {
+        db.rollback();
+        return false;
+    };
+
+    QSqlQuery updateDiagnosis;
+    updateDiagnosis.prepare("UPDATE diagnoses SET name = :name WHERE id = :id");
+    updateDiagnosis.bindValue(":name", trimmed);
+    updateDiagnosis.bindValue(":id", id);
+    if (!updateDiagnosis.exec()) {
+        qWarning() << "Failed to rename diagnosis:" << updateDiagnosis.lastError();
+        return rollback();
+    }
+
+    QList<QPair<int, QString>> hmisRows;
+    QSqlQuery hmisQuery;
+    if (!hmisQuery.exec("SELECT id, diagnosis FROM hmis")) {
+        qWarning() << "Failed to read HMIS rows for diagnosis rename:" << hmisQuery.lastError();
+        return rollback();
+    }
+    while (hmisQuery.next()) {
+        hmisRows.append({hmisQuery.value(0).toInt(), hmisQuery.value(1).toString()});
+    }
+
+    const QString normalizedOld = normalizeDiagnosisName(oldName);
+    QSqlQuery hmisUpdate;
+    if (!hmisUpdate.prepare("UPDATE hmis SET diagnosis = :diagnosis WHERE id = :id")) {
+        qWarning() << "Failed to prepare HMIS diagnosis update:" << hmisUpdate.lastError();
+        return rollback();
+    }
+    for (const auto& row : hmisRows) {
+        QStringList parts = row.second.split(dxSeparator);
+        bool changed = false;
+        for (QString& part : parts) {
+            if (normalizeDiagnosisName(part) == normalizedOld) {
+                part = trimmed;
+                changed = true;
+            }
+        }
+        if (!changed) {
+            continue;
+        }
+        hmisUpdate.bindValue(":diagnosis", parts.join(dxSeparator));
+        hmisUpdate.bindValue(":id", row.first);
+        if (!hmisUpdate.exec()) {
+            qWarning() << "Failed to update HMIS row diagnosis:" << hmisUpdate.lastError();
+            return rollback();
+        }
+    }
+
+    if (!db.commit()) {
+        qWarning() << "RenameDiagnosis: Failed to commit:" << db.lastError();
+        return rollback();
+    }
+    return true;
+}
+
+bool Database::deleteDiagnosis(int id) {
+    QSqlQuery lookup;
+    lookup.prepare("SELECT name FROM diagnoses WHERE id = :id");
+    lookup.bindValue(":id", id);
+    if (!lookup.exec()) {
+        qWarning() << "Failed to look up diagnosis:" << lookup.lastError();
+        return false;
+    }
+    if (!lookup.next()) {
+        return false;
+    }
+    const QString oldName = lookup.value(0).toString();
+
+    if (!db.transaction()) {
+        qWarning() << "DeleteDiagnosis: Failed to start transaction:" << db.lastError();
+        return false;
+    }
+    const auto rollback = [&] {
+        db.rollback();
+        return false;
+    };
+
+    QSqlQuery deleteQuery;
+    deleteQuery.prepare("DELETE FROM diagnoses WHERE id = :id");
+    deleteQuery.bindValue(":id", id);
+    if (!deleteQuery.exec()) {
+        qWarning() << "Failed to delete diagnosis:" << deleteQuery.lastError();
+        return rollback();
+    }
+
+    QList<QPair<int, QString>> hmisRows;
+    QSqlQuery hmisQuery;
+    if (!hmisQuery.exec("SELECT id, diagnosis FROM hmis")) {
+        qWarning() << "Failed to read HMIS rows for diagnosis delete:" << hmisQuery.lastError();
+        return rollback();
+    }
+    while (hmisQuery.next()) {
+        hmisRows.append({hmisQuery.value(0).toInt(), hmisQuery.value(1).toString()});
+    }
+
+    const QString normalizedOld = normalizeDiagnosisName(oldName);
+    QSqlQuery hmisUpdate;
+    if (!hmisUpdate.prepare("UPDATE hmis SET diagnosis = :diagnosis WHERE id = :id")) {
+        qWarning() << "Failed to prepare HMIS diagnosis update:" << hmisUpdate.lastError();
+        return rollback();
+    }
+    for (const auto& row : hmisRows) {
+        QStringList parts = row.second.split(dxSeparator);
+        QStringList remaining;
+        bool changed = false;
+        for (const QString& part : parts) {
+            if (normalizeDiagnosisName(part) == normalizedOld) {
+                changed = true;
+            } else if (!part.trimmed().isEmpty()) {
+                remaining << part;
+            }
+        }
+        if (!changed) {
+            continue;
+        }
+        hmisUpdate.bindValue(":diagnosis", remaining.join(dxSeparator));
+        hmisUpdate.bindValue(":id", row.first);
+        if (!hmisUpdate.exec()) {
+            qWarning() << "Failed to remove diagnosis from HMIS row:" << hmisUpdate.lastError();
+            return rollback();
+        }
+    }
+
+    if (!db.commit()) {
+        qWarning() << "DeleteDiagnosis: Failed to commit:" << db.lastError();
+        return rollback();
+    }
+    return true;
+}
+
 bool Database::saveNewReferral(const NewReferralData& data) {
     QSqlQuery query;
     query.prepare(
@@ -602,13 +793,14 @@ int Database::latestRecordedMonth(int year, int maxMonth) {
 bool Database::saveAntenatalVisit(const AntenatalVisit& visit) {
     QSqlQuery query;
     query.prepare(
-        "INSERT INTO antenatal_visits (serial_no, client_no, date_recorded, anc_visit, "
+        "INSERT INTO antenatal_visits (serial_no, client_no, age, date_recorded, anc_visit, "
         "referral_status, ipt_dose, iron, folic_acid, free_llin, syphilis, pmtct_code, art) "
-        "VALUES (:serial_no, :client_no, :date_recorded, :anc_visit, :referral_status, :ipt_dose, "
-        ":iron, :folic_acid, :free_llin, :syphilis, :pmtct_code, :art)");
+        "VALUES (:serial_no, :client_no, :age, :date_recorded, :anc_visit, :referral_status, "
+        ":ipt_dose, :iron, :folic_acid, :free_llin, :syphilis, :pmtct_code, :art)");
 
     query.bindValue(":serial_no", visit.serialNo);
     query.bindValue(":client_no", visit.clientNo);
+    query.bindValue(":age", visit.age);
     query.bindValue(":date_recorded", visit.dateRecorded);
     query.bindValue(":anc_visit", visit.ancVisit);
     query.bindValue(":referral_status", visit.referralStatus);
@@ -630,7 +822,7 @@ bool Database::saveAntenatalVisit(const AntenatalVisit& visit) {
 AntenatalData Database::fetchAntenatalVisits(int year, int month) {
     QSqlQuery query;
     query.prepare(
-        "SELECT id, serial_no, client_no, date_recorded, anc_visit, referral_status, ipt_dose, "
+        "SELECT id, serial_no, client_no, age, date_recorded, anc_visit, referral_status, ipt_dose, "
         "iron, folic_acid, free_llin, syphilis, pmtct_code, art "
         "FROM antenatal_visits WHERE date_recorded >= :start AND date_recorded < :end "
         "ORDER BY date_recorded, id");
@@ -650,6 +842,7 @@ AntenatalData Database::fetchAntenatalVisits(int year, int month) {
         visit.id = query.value(column++).toInt();
         visit.serialNo = query.value(column++).toString();
         visit.clientNo = query.value(column++).toString();
+        visit.age = query.value(column++).toInt();
         visit.dateRecorded = query.value(column++).toString();
         visit.ancVisit = query.value(column++).toString();
         visit.referralStatus = query.value(column++).toString();
@@ -663,6 +856,72 @@ AntenatalData Database::fetchAntenatalVisits(int year, int month) {
         visits << visit;
     }
     return visits;
+}
+
+bool Database::saveMchReport(const MchReportData& report) {
+    const QString json =
+        QString::fromUtf8(QJsonDocument(mchReportToJson(report)).toJson(QJsonDocument::Compact));
+
+    QSqlQuery existingQuery;
+    existingQuery.prepare("SELECT id FROM mch_reports WHERE year=:year AND month=:month");
+    existingQuery.bindValue(":year", report.year);
+    existingQuery.bindValue(":month", report.month);
+    if (!existingQuery.exec()) {
+        qWarning() << "Database error while checking MCH report:" << existingQuery.lastError().text();
+        return false;
+    }
+
+    if (existingQuery.next()) {
+        QSqlQuery updateQuery;
+        updateQuery.prepare("UPDATE mch_reports SET data=:data WHERE id=:id");
+        updateQuery.bindValue(":data", json);
+        updateQuery.bindValue(":id", existingQuery.value(0).toInt());
+        if (!updateQuery.exec()) {
+            qWarning() << "Database error while updating MCH report:" << updateQuery.lastError().text();
+            return false;
+        }
+        return true;
+    }
+
+    QSqlQuery insertQuery;
+    insertQuery.prepare(
+        "INSERT INTO mch_reports (year, month, data) VALUES (:year, :month, :data)");
+    insertQuery.bindValue(":year", report.year);
+    insertQuery.bindValue(":month", report.month);
+    insertQuery.bindValue(":data", json);
+    if (!insertQuery.exec()) {
+        qWarning() << "Database error while inserting MCH report:" << insertQuery.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+std::optional<MchReportData> Database::fetchMchReport(int year, int month) {
+    QSqlQuery query;
+    query.prepare("SELECT data FROM mch_reports WHERE year=:year AND month=:month");
+    query.bindValue(":year", year);
+    query.bindValue(":month", month);
+
+    if (!query.exec()) {
+        qWarning() << "Failed to fetch MCH report:" << query.lastError().text();
+        return std::nullopt;
+    }
+    if (!query.next()) {
+        return std::nullopt;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument document =
+        QJsonDocument::fromJson(query.value(0).toString().toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        qWarning() << "Invalid MCH report data:" << parseError.errorString();
+        return std::nullopt;
+    }
+
+    MchReportData report = mchReportFromJson(document.object());
+    report.year = year;
+    report.month = month;
+    return report;
 }
 
 bool Database::deleteHMISRow(int id) {

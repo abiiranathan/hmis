@@ -1,11 +1,17 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QDialog>
 #include <QFileDialog>
+#include <QHBoxLayout>
+#include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMap>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QSplitter>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -14,6 +20,7 @@
 #include "antenatalcare.hpp"
 #include "consultationreport.hpp"
 #include "mainwindow.hpp"
+#include "mchcare.hpp"
 #include "periodreports.hpp"
 #include "register.hpp"
 
@@ -32,6 +39,47 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
     ui->statusbar->setStyleSheet(
         "QStatusBar { padding: 0px; margin: 0px; } QStatusBar::item { border: none; }");
     ui->statusbar->setSizeGripEnabled(false);
+
+    // Make the sidebar resizable and collapsible via a draggable splitter.
+    ui->sidebar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    ui->sidebar->setMinimumWidth(220);
+    ui->sidebar->setMaximumWidth(QWIDGETSIZE_MAX);
+
+    auto* rightPanel = new QWidget(ui->frame);
+    auto* rightLayout = new QVBoxLayout(rightPanel);
+    rightLayout->setContentsMargins(6, 0, 0, 0);
+    rightLayout->setSpacing(4);
+
+    const auto moveWidget = [&](QWidget* widget, int stretch = 0) {
+        ui->gridLayout_2->removeWidget(widget);
+        rightLayout->addWidget(widget, stretch);
+    };
+
+    ui->gridLayout_2->removeWidget(ui->sidebar);
+    moveWidget(ui->label_2);
+    moveWidget(ui->tableAttendances);
+    moveWidget(ui->labelReferrals);
+    moveWidget(ui->tableReferrals);
+    ui->gridLayout_2->removeItem(ui->horizontalLayout_3);
+    rightLayout->addLayout(ui->horizontalLayout_3);
+    moveWidget(ui->tableDiagnoses, 1);
+
+    auto* sidebarSplitter = new QSplitter(Qt::Horizontal, ui->frame);
+    sidebarSplitter->setObjectName("sidebarSplitter");
+    sidebarSplitter->setChildrenCollapsible(true);
+    sidebarSplitter->setCollapsible(0, true);
+    sidebarSplitter->setCollapsible(1, false);
+    sidebarSplitter->setHandleWidth(6);
+    sidebarSplitter->setStyleSheet(
+        "QSplitter::handle { background-color: #cbd5e1; }"
+        "QSplitter::handle:hover { background-color: #0f766e; }");
+    sidebarSplitter->setToolTip("Drag to resize or collapse the sidebar");
+    sidebarSplitter->addWidget(ui->sidebar);
+    sidebarSplitter->addWidget(rightPanel);
+    sidebarSplitter->setStretchFactor(0, 0);
+    sidebarSplitter->setStretchFactor(1, 1);
+    sidebarSplitter->setSizes({340, 900});
+    ui->gridLayout_2->addWidget(sidebarSplitter, 0, 0);
 
     // Redesign the main window as two tabs: HMIS 105 report and Consultation report.
     auto* tabs = new QTabWidget(this);
@@ -53,6 +101,9 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
 
     auto* antenatalCare = new AntenatalCareWidget(db, tabs);
     tabs->addTab(antenatalCare, "Antenatal Care");
+
+    auto* mchCare = new MchCareWidget(db, tabs);
+    tabs->addTab(mchCare, "MCH Report");
     setCentralWidget(tabs);
 
     connect(tabs, &QTabWidget::currentChanged, this,
@@ -166,14 +217,14 @@ void MainWindow::initUI() {
 
     initializeTableWidget(ui->tableAttendances, 2);
     ui->tableAttendances->setStyleSheet(
-        "QHeaderView::section {font-size:10px; } "
+        "QHeaderView::section {font-size:12px; } "
         "QHeaderView::section:nth-of-type(odd) { "
         "background-color: beige; color:purple; }");
-    ui->tableAttendances->setMaximumHeight(70);
+    ui->tableAttendances->setMaximumHeight(74);
 
     initializeTableWidget(ui->tableReferrals, 0);
     ui->tableReferrals->setStyleSheet(
-        "QHeaderView::section {font-size:10px; } "
+        "QHeaderView::section {font-size:12px; } "
         "QHeaderView::section:nth-of-type(odd) { "
         "background-color: beige; color:purple; }");
     ui->tableReferrals->verticalHeader()->setDefaultSectionSize(22);
@@ -182,18 +233,18 @@ void MainWindow::initUI() {
     initializeTableWidget(ui->tableDiagnoses, static_cast<int>(diagnosisNames.size()));
     ui->tableDiagnoses->setStyleSheet(
         "QTableWidget::item { padding: 0px 2px; } "
-        "QHeaderView::section {font-size:10px; background-color: white; color:black; "
+        "QHeaderView::section {font-size:14px; background-color: white; color:black; "
         "padding: 0px 2px; }");
 
     QFont diagnosisFont = ui->tableDiagnoses->font();
-    diagnosisFont.setPointSize(12);
+    diagnosisFont.setPointSize(13);
     ui->tableDiagnoses->setFont(diagnosisFont);
     ui->tableDiagnoses->verticalHeader()->setDefaultSectionSize(20);
     ui->tableDiagnoses->verticalHeader()->setMinimumSectionSize(18);
 
     QHeaderView* horizontal_header = ui->tableDiagnoses->horizontalHeader();
     horizontal_header->setStyleSheet(
-        "QHeaderView::section {font-size:9px; padding: 0px 2px; "
+        "QHeaderView::section {font-size:11px; padding: 0px 2px; "
         "background-color: beige; color:purple;}");
 
     // create vetical header labels for attendances
@@ -238,7 +289,6 @@ void MainWindow::connectSignals() {
 
     // Connect menu actions
     connect(ui->actionExit, &QAction::triggered, this, &MainWindow::onExit);
-    connect(ui->actionExpand, &QAction::triggered, this, &MainWindow::onToggleSidebar);
 
     connect(ui->actionView_Register, &QAction::triggered, this, &MainWindow::onViewRegister);
 
@@ -391,7 +441,7 @@ void MainWindow::initializeTableWidget(QTableWidget* w, int rowCount) {
     }
 
     horizontalHeader->setStyleSheet(
-        "font-family: Arial; font-size: 10px; background-color: lightgray;");
+        "font-family: Arial; font-size: 12px; background-color: lightgray;");
 
     w->setEditTriggers(QAbstractItemView::NoEditTriggers);  // Disable cell editing
     w->setAlternatingRowColors(true);
@@ -438,7 +488,7 @@ void MainWindow::setAttendenceTableItem(int row, int column, int number) {
     if (number > 0) {
         QTableWidgetItem* item = ui->tableAttendances->item(row, column);
         if (item != nullptr) {
-            item->setFont(QFont("Arial", 9, QFont::Bold));
+            item->setFont(QFont("Arial", 12, QFont::Bold));
         }
     }
 }
@@ -578,7 +628,7 @@ void MainWindow::populateReferrals(int year, int month) {
             const int value = it.value()[static_cast<std::size_t>(col)];
             auto* item = new QTableWidgetItem(QString::number(value));
             if (value > 0) {
-                item->setFont(QFont("Arial", 9, QFont::Bold));
+                item->setFont(QFont("Arial", 12, QFont::Bold));
             }
             ui->tableReferrals->setItem(row, col, item);
         }
@@ -670,15 +720,6 @@ void MainWindow::onDateChanged(const QDate& date) {
     updateMonthNavigation();
 }
 
-void MainWindow::onToggleSidebar(bool toggled) {
-    ui->sidebar->setVisible(toggled);
-    if (toggled) {
-        ui->actionExpand->setIcon(QIcon(":/icons/toggle-on.png"));
-    } else {
-        ui->actionExpand->setIcon(QIcon(":/icons/toggle-off.png"));
-    }
-}
-
 void MainWindow::onExit() { qApp->quit(); }
 
 void MainWindow::onViewRegister() {
@@ -712,18 +753,233 @@ void MainWindow::diagnosisQueryChanged(const QString& query) { filterDiagnoses(q
 
 void MainWindow::filterVisibleDiagnoses(const QString& /*query*/) { applyDiagnosisTableFilters(); }
 
-// View all diagnoses in a modal dialog
+// View all diagnoses in a modal dialog with rename/delete support.
 void MainWindow::onViewDiagnoses() {
+    const auto storedDiagnoses = db.getAllDiagnoses();
+    if (!storedDiagnoses) {
+        QMessageBox::critical(this, "Error", "Unable to fetch diagnoses from the database");
+        return;
+    }
+
     QDialog dialog(this);
     dialog.setWindowTitle("Diagnoses");
-    dialog.setMinimumSize(600, 400);
+    dialog.setMinimumSize(640, 460);
 
     auto* layout = new QVBoxLayout(&dialog);
-    auto* list = new QListWidget(&dialog);
-    list->addItems(diagnosisNames);
-    layout->addWidget(list);
+    auto* label = new QLabel(
+        "Select a diagnosis to rename or delete. Double-click a row to rename it.", &dialog);
+    layout->addWidget(label);
+
+    auto* searchRow = new QHBoxLayout();
+    auto* searchEdit = new QLineEdit(&dialog);
+    searchEdit->setPlaceholderText("Search diagnoses by name or ID...");
+    searchEdit->setClearButtonEnabled(true);
+    auto* countLabel = new QLabel(&dialog);
+    countLabel->setStyleSheet("color: #64748b;");
+    searchRow->addWidget(searchEdit, 1);
+    searchRow->addWidget(countLabel);
+    layout->addLayout(searchRow);
+
+    auto* table = new QTableWidget(&dialog);
+    table->setColumnCount(2);
+    table->setHorizontalHeaderLabels({"ID", "DIAGNOSIS"});
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    table->verticalHeader()->setVisible(false);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setAlternatingRowColors(true);
+    layout->addWidget(table, 1);
+
+    const QList<Diagnosis>& initial = storedDiagnoses.value();
+    table->setRowCount(static_cast<int>(initial.size()));
+    for (int row = 0; row < initial.size(); ++row) {
+        const Diagnosis& diagnosis = initial.at(row);
+        auto* idItem = new QTableWidgetItem(QString::number(diagnosis.id));
+        idItem->setData(Qt::UserRole, diagnosis.id);
+        idItem->setTextAlignment(Qt::AlignCenter);
+        table->setItem(row, 0, idItem);
+        table->setItem(row, 1, new QTableWidgetItem(diagnosis.name));
+    }
+
+    const auto applyFilter = [&] {
+        const QString query = searchEdit->text().trimmed();
+        int visibleCount = 0;
+        for (int row = 0; row < table->rowCount(); ++row) {
+            const QTableWidgetItem* idItem = table->item(row, 0);
+            const QTableWidgetItem* nameItem = table->item(row, 1);
+            const QString id = idItem != nullptr ? idItem->text() : QString();
+            const QString name = nameItem != nullptr ? nameItem->text() : QString();
+            const bool matches = query.isEmpty() || name.contains(query, Qt::CaseInsensitive) ||
+                                 id.contains(query, Qt::CaseInsensitive);
+            table->setRowHidden(row, !matches);
+            if (matches) {
+                ++visibleCount;
+            }
+        }
+        if (table->currentRow() >= 0 && table->isRowHidden(table->currentRow())) {
+            table->clearSelection();
+            table->setCurrentCell(-1, -1);
+        }
+        countLabel->setText(QString("%1 of %2").arg(visibleCount).arg(table->rowCount()));
+    };
+    connect(searchEdit, &QLineEdit::textChanged, &dialog,
+            [&](const QString& /*text*/) { applyFilter(); });
+    applyFilter();
+    searchEdit->setFocus();
+
+    auto* buttonsLayout = new QHBoxLayout();
+    auto* renameButton = new QPushButton("Rename", &dialog);
+    auto* deleteButton = new QPushButton("Delete", &dialog);
+    auto* closeButton = new QPushButton("Close", &dialog);
+    closeButton->setDefault(true);
+    buttonsLayout->addWidget(renameButton);
+    buttonsLayout->addWidget(deleteButton);
+    buttonsLayout->addStretch();
+    buttonsLayout->addWidget(closeButton);
+    layout->addLayout(buttonsLayout);
+
+    bool changed = false;
+
+    const auto renameSelected = [&]() {
+        const int row = table->currentRow();
+        if (row < 0) {
+            QMessageBox::warning(&dialog, "Rename Diagnosis", "Select a diagnosis to rename.");
+            return;
+        }
+        QTableWidgetItem* idItem = table->item(row, 0);
+        QTableWidgetItem* nameItem = table->item(row, 1);
+        if (idItem == nullptr || nameItem == nullptr) {
+            return;
+        }
+        const int id = idItem->data(Qt::UserRole).toInt();
+        const QString oldName = nameItem->text();
+
+        bool ok = false;
+        const QString newName =
+            QInputDialog::getText(&dialog, "Rename Diagnosis", "New diagnosis name:",
+                                  QLineEdit::Normal, oldName, &ok)
+                .trimmed();
+        if (!ok) {
+            return;
+        }
+        if (newName.isEmpty()) {
+            QMessageBox::warning(&dialog, "Rename Diagnosis",
+                                 "Diagnosis name cannot be empty.");
+            return;
+        }
+        if (newName == oldName) {
+            return;
+        }
+
+        const QString normalized = newName.simplified().toCaseFolded();
+        for (int i = 0; i < table->rowCount(); ++i) {
+            if (i == row) {
+                continue;
+            }
+            const QTableWidgetItem* other = table->item(i, 1);
+            if (other != nullptr &&
+                other->text().simplified().toCaseFolded() == normalized) {
+                QMessageBox::warning(&dialog, "Rename Diagnosis",
+                                     "A diagnosis with that name already exists.");
+                return;
+            }
+        }
+
+        if (!db.renameDiagnosis(id, newName)) {
+            QMessageBox::critical(&dialog, "Rename Diagnosis",
+                                  "Unable to rename the diagnosis.\n" + db.getLastError());
+            return;
+        }
+        nameItem->setText(newName);
+        changed = true;
+        applyFilter();
+    };
+
+    const auto deleteSelected = [&]() {
+        const int row = table->currentRow();
+        if (row < 0) {
+            QMessageBox::warning(&dialog, "Delete Diagnosis",
+                                 "Select a diagnosis to delete.");
+            return;
+        }
+        QTableWidgetItem* idItem = table->item(row, 0);
+        QTableWidgetItem* nameItem = table->item(row, 1);
+        if (idItem == nullptr || nameItem == nullptr) {
+            return;
+        }
+        const int id = idItem->data(Qt::UserRole).toInt();
+        const QString name = nameItem->text();
+
+        const auto reply = QMessageBox::question(
+            &dialog, "Delete Diagnosis",
+            QString("Delete diagnosis \"%1\"?\n\nIt will also be removed from existing "
+                    "patient records.")
+                .arg(name),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (reply != QMessageBox::Yes) {
+            return;
+        }
+
+        if (!db.deleteDiagnosis(id)) {
+            QMessageBox::critical(&dialog, "Delete Diagnosis",
+                                  "Unable to delete the diagnosis.\n" + db.getLastError());
+            return;
+        }
+        table->removeRow(row);
+        changed = true;
+        applyFilter();
+    };
+
+    connect(renameButton, &QPushButton::clicked, &dialog, renameSelected);
+    connect(deleteButton, &QPushButton::clicked, &dialog, deleteSelected);
+    connect(table, &QTableWidget::cellDoubleClicked, &dialog,
+            [&](int /*row*/, int /*column*/) { renameSelected(); });
+    connect(closeButton, &QPushButton::clicked, &dialog, &QDialog::accept);
 
     dialog.exec();
+
+    if (!changed) {
+        return;
+    }
+
+    const auto refreshed = db.getAllDiagnoses();
+    if (!refreshed) {
+        QMessageBox::critical(this, "Error", "Unable to refresh diagnoses from the database");
+        return;
+    }
+
+    diagnoses = refreshed.value();
+    diagnosisNames.clear();
+    for (const Diagnosis& diagnosis : diagnoses) {
+        diagnosisNames << diagnosis.name;
+    }
+
+    ui->listWidgetAllDiagnoses->clear();
+    ui->listWidgetAllDiagnoses->addItems(diagnosisNames);
+    ui->listWidgetSelected->clear();
+
+    SexMap sexMap;
+    sexMap.insert(MALE, 0);
+    sexMap.insert(FEMALE, 0);
+
+    AgeCategoryMap ageCategoryMap;
+    ageCategoryMap.insert(ZERO_TO_TWENTY_EIGHT_DAYS, sexMap);
+    ageCategoryMap.insert(TWENTY_NINE_DAYS_TO_FOUR_YEARS, sexMap);
+    ageCategoryMap.insert(FIVE_TO_NINE_YEARS, sexMap);
+    ageCategoryMap.insert(TEN_TO_NINETEEN_YEARS, sexMap);
+    ageCategoryMap.insert(TWENTY_YEARS_AND_ABOVE, sexMap);
+
+    diagnosisStats.clear();
+    for (const QString& diagnosis : diagnosisNames) {
+        diagnosisStats.insert(diagnosis, ageCategoryMap);
+    }
+
+    ui->tableDiagnoses->setRowCount(static_cast<int>(diagnosisNames.size()));
+    ui->tableDiagnoses->setVerticalHeaderLabels(diagnosisNames);
+    populateDiagnoses(currentYear, currentMonth);
+    refreshReports();
 }
 
 // Open modal to add new diagnosis

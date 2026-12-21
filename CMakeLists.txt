@@ -63,6 +63,10 @@ set(PROJECT_SOURCES
     antenatalreport.cpp
     antenatalcare.hpp
     antenatalcare.cpp
+    mchreport.hpp
+    mchreport.cpp
+    mchcare.hpp
+    mchcare.cpp
     docxexport.hpp
     docxexport.cpp
     charts.hpp

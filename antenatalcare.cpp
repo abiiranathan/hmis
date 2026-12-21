@@ -15,6 +15,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QTextBrowser>
@@ -173,6 +174,13 @@ void AntenatalCareWidget::buildForm(QWidget* formContainer) {
     addLine("Serial No *", "serial_no", "e.g. 001");
     addLine("Client No / ANC No *", "client_no", "Client number on ANC card");
 
+    auto* ageSpin = new QSpinBox(formContainer);
+    ageSpin->setRange(0, 120);
+    ageSpin->setSpecialValueText("Not recorded");
+    ageSpin->setValue(0);
+    form->addRow("Age (years) *", ageSpin);
+    m_fields.insert("age", ageSpin);
+
     addCombo("ANC Visit", "anc_visit",
              {{"Visit 1", "1"},
               {"Visit 2", "2"},
@@ -252,6 +260,8 @@ void AntenatalCareWidget::resetForm() {
             const QString defaultData = combo->property("defaultData").toString();
             const int index = combo->findData(defaultData);
             combo->setCurrentIndex(index >= 0 ? index : 0);
+        } else if (auto* spin = qobject_cast<QSpinBox*>(widget)) {
+            spin->setValue(0);
         } else if (auto* dateEdit = qobject_cast<QDateEdit*>(widget);
                    dateEdit != nullptr && key == "date_recorded") {
             const QDate today = QDate::currentDate();
@@ -283,6 +293,9 @@ QString AntenatalCareWidget::fieldValue(const QString& key) const {
     if (const auto* combo = qobject_cast<const QComboBox*>(widget)) {
         return combo->currentData().toString();
     }
+    if (const auto* spin = qobject_cast<const QSpinBox*>(widget)) {
+        return QString::number(spin->value());
+    }
     if (const auto* dateEdit = qobject_cast<const QDateEdit*>(widget)) {
         return dateEdit->date().toString(Qt::ISODate);
     }
@@ -294,6 +307,7 @@ AntenatalVisit AntenatalCareWidget::collectVisit() const {
     visit.dateRecorded = fieldValue("date_recorded");
     visit.serialNo = fieldValue("serial_no");
     visit.clientNo = fieldValue("client_no");
+    visit.age = fieldValue("age").toInt();
     visit.ancVisit = fieldValue("anc_visit");
     visit.referralStatus = fieldValue("referral_status");
     visit.iptDose = fieldValue("ipt_dose");
@@ -326,6 +340,8 @@ void AntenatalCareWidget::saveRecord() {
         missing = "Serial No";
     } else if (visit.clientNo.isEmpty()) {
         missing = "Client No / ANC No";
+    } else if (visit.age <= 0) {
+        missing = "Age";
     }
 
     if (!missing.isEmpty()) {

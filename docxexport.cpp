@@ -12,6 +12,7 @@
 #include <functional>
 
 #include "antenatalreport.hpp"
+#include "mchreport.hpp"
 #include "reportengine.hpp"
 
 namespace {
@@ -1063,6 +1064,252 @@ QString buildAntenatalDocumentXml(const AntenatalReportData& report) {
     return wrapDocumentXml(body, true);
 }
 
+QString multilineParagraphsXml(const QString& text, int halfPoints = 20) {
+    QString body;
+    const QStringList lines = text.split('\n');
+    for (const QString& line : lines) {
+        const QString trimmed = line.trimmed();
+        if (!trimmed.isEmpty()) {
+            body += paragraphXml(trimmed, false, false, false, halfPoints, false, 80);
+        }
+    }
+    return body;
+}
+
+QString buildMchDocumentXml(const MchReportData& report) {
+    QString body;
+    body += paragraphXml("MIDWIFERY DEPARTMENT REPORT FOR THE MONTH OF " +
+                             report.periodLabel().toUpper() + ".",
+                         true, true, true, 26, false, 160);
+    body += paragraphXml(mchIntroText(report), false, false, false, 20, false, 160);
+
+    body += paragraphXml("FAMILY PLANNING UNIT.", false, true, true, 22, false, 80);
+    body += paragraphXml(mchFamilyPlanningNarrative(report), false, false, false, 20, false, 120);
+
+    const QVector<int> twoColumnWidths = {11000, 4500};
+    const auto buildTwoColumnRows = [&](const QString& headerLeft,
+                                        const QList<MchLabeledCount>& rows, bool highlightTotal) {
+        QString tableRows =
+            "<w:tr>" + cellXml(headerLeft, twoColumnWidths[0], 1, true, true, 16, true) +
+            cellXml("NUMBER REGISTERED", twoColumnWidths[1], 1, true, true, 16, true) + "</w:tr>";
+        for (const MchLabeledCount& row : rows) {
+            const bool bold = highlightTotal &&
+                              row.label == QStringLiteral("TOTAL NUMBER OF CLIENTS SERVED");
+            tableRows +=
+                "<w:tr>" + cellXml(row.label, twoColumnWidths[0], 1, false, bold, 16) +
+                cellXml(paddedCount(row.count), twoColumnWidths[1], 1, true, bold, 16) + "</w:tr>";
+        }
+        return tableRows;
+    };
+
+    body += tableXml(twoColumnWidths, buildTwoColumnRows(
+                                          QStringLiteral("FAMILY PLANNING SERVICE"),
+                                          mchFamilyPlanningRows(report), true));
+    body += emptyParagraphXml();
+
+    body += paragraphXml("ANTENATAL CARE", false, true, true, 22, false, 80);
+    body += paragraphXml(mchAntenatalNarrative(report), false, false, false, 20, false, 120);
+    body += tableXml(twoColumnWidths, buildTwoColumnRows(QStringLiteral("ANTENATAL SERVICE"),
+                                                          mchAntenatalRows(report), true));
+    body += emptyParagraphXml();
+
+    body += paragraphXml("MATERNITY AND DELIVERIES.", false, true, true, 22, false, 80);
+    body += paragraphXml(mchMaternitySummary(report), false, false, false, 20, false, 120);
+    body += multilineParagraphsXml(report.maternity.cases);
+
+    body += paragraphXml("ANC, F.P and MATERNITY ATTENDANCE", false, true, true, 22, false, 80);
+    const QStringList ageLabels = mchAgeGroupLabels();
+    const QVector<int> ageTableWidths = {3200, 2000, 2000, 2000, 2000, 2000, 2000};
+    QString ageRows = "<w:tr>" + cellXml("AGE RANGE", ageTableWidths[0], 1, true, true, 16, true);
+    for (int i = 0; i < ageLabels.size(); ++i) {
+        ageRows += cellXml(ageLabels.at(i), ageTableWidths[1 + i], 1, true, true, 14, true);
+    }
+    ageRows += cellXml("TOTAL", ageTableWidths[6], 1, true, true, 16, true) + "</w:tr>";
+
+    const auto appendAgeRow = [&](const QString& label, const MchAgeCounts& counts) {
+        ageRows += "<w:tr>" + cellXml(label, ageTableWidths[0], 1, false, false, 16);
+        int total = 0;
+        for (int i = 0; i < kMchAgeGroupCount; ++i) {
+            const int count = counts[static_cast<std::size_t>(i)];
+            total += count;
+            ageRows += cellXml(paddedCount(count), ageTableWidths[1 + i], 1, true, false, 16);
+        }
+        ageRows += cellXml(paddedCount(total), ageTableWidths[6], 1, true, true, 16) + "</w:tr>";
+    };
+    appendAgeRow(QStringLiteral("Family planning clients"), report.familyPlanning.clientsByAge);
+    appendAgeRow(QStringLiteral("Antenatal mothers"), report.anc.mothersByAge);
+    appendAgeRow(QStringLiteral("Mothers who delivered"), report.maternity.deliveredByAge);
+    body += tableXml(ageTableWidths, ageRows);
+    body += emptyParagraphXml();
+
+    body += paragraphXml("MATERNITY SERVICES", false, true, true, 22, false, 80);
+    QString maternityRows =
+        "<w:tr>" + cellXml("MATERNITY SERVICES", twoColumnWidths[0], 1, true, true, 16, true) +
+        cellXml("NUMBER REGISTERED", twoColumnWidths[1], 1, true, true, 16, true) + "</w:tr>";
+    for (const MchLabeledCount& row : mchMaternityServiceRows(report)) {
+        maternityRows +=
+            "<w:tr>" + cellXml(row.label, twoColumnWidths[0], 1, false, false, 16) +
+            cellXml(paddedCount(row.count), twoColumnWidths[1], 1, true, false, 16) + "</w:tr>";
+    }
+    body += tableXml(twoColumnWidths, maternityRows);
+    body += emptyParagraphXml();
+
+    body += paragraphXml("YOUNG CHILD CLINIC (YCC)", false, true, true, 22, false, 80);
+    body += paragraphXml(mchYccNarrative(report), false, false, false, 20, false, 120);
+
+    const QStringList yccLabels = mchYccAgeGroupLabels();
+    body += paragraphXml("YCC Attendance", false, true, false, 20, false, 60);
+
+    QVector<int> attendanceWidths;
+    attendanceWidths << 1800;
+    for (int i = 0; i < 14; ++i) {
+        attendanceWidths << 860;
+    }
+    attendanceWidths << 1500;
+
+    QString attendanceRows;
+    attendanceRows += "<w:tr>" +
+                      cellXml("AGE RANGE", attendanceWidths[0], 1, true, true, 13, true, "restart");
+    for (int i = 0; i < kYccAgeGroupCount; ++i) {
+        attendanceRows +=
+            cellXml(yccLabels.at(i), attendanceWidths[1 + (i * 2)] * 2, 2, true, true, 12, true);
+    }
+    attendanceRows +=
+        cellXml("TOTAL", attendanceWidths[15], 1, true, true, 13, true, "restart") + "</w:tr>";
+
+    attendanceRows += "<w:tr>" +
+                      cellXml("", attendanceWidths[0], 1, true, true, 12, true, "continue");
+    for (int i = 0; i < kYccAgeGroupCount; ++i) {
+        attendanceRows += cellXml("M", attendanceWidths[1 + (i * 2)], 1, true, true, 12, true) +
+                          cellXml("F", attendanceWidths[2 + (i * 2)], 1, true, true, 12, true);
+    }
+    attendanceRows +=
+        cellXml("", attendanceWidths[15], 1, true, true, 12, true, "continue") + "</w:tr>";
+
+    int attendanceGrandTotal = 0;
+    attendanceRows += "<w:tr>" + cellXml("NUMBER", attendanceWidths[0], 1, true, false, 13);
+    for (int age = 0; age < kYccAgeGroupCount; ++age) {
+        const MchSexCount& count = report.yccAttendance[static_cast<std::size_t>(age)];
+        attendanceGrandTotal += count.total();
+        attendanceRows +=
+            cellXml(paddedCount(count.male), attendanceWidths[1 + (age * 2)], 1, true, false, 12) +
+            cellXml(paddedCount(count.female), attendanceWidths[2 + (age * 2)], 1, true, false,
+                    12);
+    }
+    attendanceRows += cellXml(paddedCount(attendanceGrandTotal), attendanceWidths[15], 1, true,
+                              true, 13) +
+                      "</w:tr>";
+    body += tableXml(attendanceWidths, attendanceRows);
+    body += emptyParagraphXml();
+
+    body += paragraphXml("Immunization", false, true, false, 20, false, 60);
+    const QStringList antigenLabels = mchImmunizationAntigenLabels();
+    QVector<int> immunizationWidths;
+    immunizationWidths << 1700;
+    for (int i = 0; i < 12; ++i) {
+        immunizationWidths << 1000;
+    }
+    immunizationWidths << 1300;
+
+    QString immunizationRows;
+    immunizationRows += "<w:tr>" +
+                        cellXml("AGE RANGE", immunizationWidths[0], 1, true, true, 12, true,
+                                "restart");
+    for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
+        immunizationRows += cellXml(antigenLabels.at(antigen),
+                                    immunizationWidths[1 + (antigen * 2)] * 2, 2, true, true, 10,
+                                    true);
+    }
+    immunizationRows +=
+        cellXml("TOTAL", immunizationWidths[13], 1, true, true, 12, true, "restart") + "</w:tr>";
+
+    immunizationRows += "<w:tr>" +
+                        cellXml("", immunizationWidths[0], 1, true, true, 10, true, "continue");
+    for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
+        immunizationRows +=
+            cellXml("M", immunizationWidths[1 + (antigen * 2)], 1, true, true, 10, true) +
+            cellXml("F", immunizationWidths[2 + (antigen * 2)], 1, true, true, 10, true);
+    }
+    immunizationRows +=
+        cellXml("", immunizationWidths[13], 1, true, true, 10, true, "continue") + "</w:tr>";
+
+    std::array<int, kMchAntigenCount> columnMale{};
+    std::array<int, kMchAntigenCount> columnFemale{};
+    int immunizationGrandTotal = 0;
+    for (int age = 0; age < kYccAgeGroupCount; ++age) {
+        immunizationRows += "<w:tr>" +
+                            cellXml(yccLabels.at(age), immunizationWidths[0], 1, false, false, 12);
+        int rowTotal = 0;
+        for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
+            const MchSexCount& count =
+                report.immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(
+                    antigen)];
+            columnMale[static_cast<std::size_t>(antigen)] += count.male;
+            columnFemale[static_cast<std::size_t>(antigen)] += count.female;
+            rowTotal += count.total();
+            immunizationRows +=
+                cellXml(paddedCount(count.male), immunizationWidths[1 + (antigen * 2)], 1, true,
+                        false, 11) +
+                cellXml(paddedCount(count.female), immunizationWidths[2 + (antigen * 2)], 1, true,
+                        false, 11);
+        }
+        immunizationGrandTotal += rowTotal;
+        immunizationRows +=
+            cellXml(paddedCount(rowTotal), immunizationWidths[13], 1, true, true, 11) + "</w:tr>";
+    }
+
+    immunizationRows += "<w:tr>" + cellXml("TOTAL", immunizationWidths[0], 1, true, true, 12);
+    for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
+        immunizationRows +=
+            cellXml(paddedCount(columnMale[static_cast<std::size_t>(antigen)]),
+                    immunizationWidths[1 + (antigen * 2)], 1, true, true, 11) +
+            cellXml(paddedCount(columnFemale[static_cast<std::size_t>(antigen)]),
+                    immunizationWidths[2 + (antigen * 2)], 1, true, true, 11);
+    }
+    immunizationRows +=
+        cellXml(paddedCount(immunizationGrandTotal), immunizationWidths[13], 1, true, true, 11) +
+        "</w:tr>";
+    body += tableXml(immunizationWidths, immunizationRows);
+    body += emptyParagraphXml();
+
+    const QVector<int> screeningWidths = {6500, 3000, 3000, 3000};
+    QString screeningRows =
+        "<w:tr>" + cellXml("", screeningWidths[0], 1, true, true, 16, true) +
+        cellXml("Static", screeningWidths[1], 1, true, true, 16, true) +
+        cellXml("Outreach", screeningWidths[2], 1, true, true, 16, true) +
+        cellXml("Tested positive (at both)", screeningWidths[3], 1, true, true, 16, true) +
+        "</w:tr>";
+    const auto appendScreeningRow = [&](const QString& label, const MchScreeningRow& row) {
+        screeningRows +=
+            "<w:tr>" + cellXml(label, screeningWidths[0], 1, false, false, 15) +
+            cellXml(paddedCount(row.stat), screeningWidths[1], 1, true, false, 15) +
+            cellXml(paddedCount(row.outreach), screeningWidths[2], 1, true, false, 15) +
+            cellXml(paddedCount(row.positive), screeningWidths[3], 1, true, false, 15) +
+            "</w:tr>";
+    };
+    appendScreeningRow(QStringLiteral("No. of expectant mothers screened for Malaria"),
+                       report.screening.malaria);
+    appendScreeningRow(QStringLiteral("No. of expectant mothers screened for U.T.I"),
+                       report.screening.uti);
+    appendScreeningRow(QStringLiteral("No. of expectant mothers screened for H.I.V"),
+                       report.screening.hiv);
+    appendScreeningRow(QStringLiteral("No. of expectant mothers screened for Anaemia"),
+                       report.screening.anaemia);
+    appendScreeningRow(QStringLiteral("No. of HIV Positive newborns in the reporting period"),
+                       report.screening.hivPositiveNewborns);
+    body += tableXml(screeningWidths, screeningRows);
+    body += emptyParagraphXml();
+
+    body += paragraphXml("HOME VISIT", false, true, true, 22, false, 80);
+    body += multilineParagraphsXml(report.narratives.homeVisit);
+
+    body += paragraphXml("Special thanks", false, true, false, 22, false, 80);
+    body += multilineParagraphsXml(report.narratives.closingRemarks);
+    body += paragraphXml("MCH DEPARTMENT", true, true, false, 20, false, 0);
+
+    return wrapDocumentXml(body, true);
+}
+
 }  // namespace
 
 bool exportConsultationReportToDocx(const QString& filePath, const ConsultationReportData& report,
@@ -1114,6 +1361,20 @@ bool exportAntenatalReportToDocx(const QString& filePath, const AntenatalReportD
         ZipEntry{.name = QByteArray("_rels/.rels"), .data = rootRelsXml().toUtf8()},
         ZipEntry{.name = QByteArray("word/document.xml"),
                  .data = buildAntenatalDocumentXml(report).toUtf8()},
+        ZipEntry{.name = QByteArray("word/_rels/document.xml.rels"),
+                 .data = documentRelsXml().toUtf8()},
+        ZipEntry{.name = QByteArray("word/styles.xml"), .data = stylesXml().toUtf8()},
+    };
+    return writeStoredZip(filePath, entries, errorMessage);
+}
+
+bool exportMchReportToDocx(const QString& filePath, const MchReportData& report,
+                           QString* errorMessage) {
+    const QList<ZipEntry> entries = {
+        ZipEntry{.name = QByteArray("[Content_Types].xml"), .data = contentTypesXml().toUtf8()},
+        ZipEntry{.name = QByteArray("_rels/.rels"), .data = rootRelsXml().toUtf8()},
+        ZipEntry{.name = QByteArray("word/document.xml"),
+                 .data = buildMchDocumentXml(report).toUtf8()},
         ZipEntry{.name = QByteArray("word/_rels/document.xml.rels"),
                  .data = documentRelsXml().toUtf8()},
         ZipEntry{.name = QByteArray("word/styles.xml"), .data = stylesXml().toUtf8()},

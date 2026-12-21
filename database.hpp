@@ -13,6 +13,7 @@
 #include "AntenatalVisit.hpp"
 #include "HMISRow.hpp"
 #include "databaseOptions.hpp"
+#include "mchreport.hpp"
 
 // List of HMIS rows.
 using HMISData = QList<HMISRow>;
@@ -100,6 +101,10 @@ class Database {
     bool saveAntenatalVisit(const AntenatalVisit& visit);
     AntenatalData fetchAntenatalVisits(int year, int month);
 
+    // MCH monthly report (one record per month)
+    bool saveMchReport(const MchReportData& report);
+    std::optional<MchReportData> fetchMchReport(int year, int month);
+
     // Working with diagnoses
     // =================================
 
@@ -110,6 +115,8 @@ class Database {
     bool insertDiagnoses(const QStringList& diagnoses);
 
     bool diagnosisExists(const QString& name);
+    bool renameDiagnosis(int id, const QString& newName);
+    bool deleteDiagnosis(int id);
 };
 
 #endif  // DATABASE_H

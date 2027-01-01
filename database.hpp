@@ -114,6 +114,9 @@ class Database {
     // Insert one or more diagnoses
     bool insertDiagnoses(const QStringList& diagnoses);
 
+    // Insert any diagnoses from the list that are not already stored, preserving existing rows.
+    bool insertMissingDiagnoses(const QStringList& diagnoses);
+
     bool diagnosisExists(const QString& name);
     bool renameDiagnosis(int id, const QString& newName);
     bool deleteDiagnosis(int id);

@@ -490,11 +490,31 @@
          </item>
          <item>
           <widget class="QCheckBox" name="checkHideEmpty">
+           <property name="font">
+            <font>
+             <pointsize>8</pointsize>
+            </font>
+           </property>
            <property name="text">
             <string>HIDE EMPTY ROWS</string>
            </property>
            <property name="checked">
             <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="checkExcludeNonStandard">
+           <property name="font">
+            <font>
+             <pointsize>8</pointsize>
+            </font>
+           </property>
+           <property name="toolTip">
+            <string>Exclude diagnoses that are not in the bundled HMIS register</string>
+           </property>
+           <property name="text">
+            <string>EXCLUDE NON-STANDARD</string>
            </property>
           </widget>
          </item>

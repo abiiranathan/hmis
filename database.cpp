@@ -414,7 +414,7 @@ bool Database::saveNewRow(const NewHMISData& data) {
 
 // Latest Ip Number
 QString Database::nextIPNumber(int year, int month) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     QString ipNumber;
 
     query.prepare(
@@ -463,8 +463,8 @@ bool Database::updateHMISRow(const HMISRow& data) {
 // Returns all diagnoses registered in the system.
 std::optional<QList<Diagnosis>> Database::getAllDiagnoses() {
     QList<Diagnosis> list;
-    QSqlQuery query;
-    if (!query.exec("SELECT id, name FROM diagnoses")) {
+    QSqlQuery query(db);
+    if (!query.exec("SELECT id, name FROM diagnoses ORDER BY id")) {
         qWarning() << "Failed to execute getAllDiagnoses query:" << query.lastError();
         return std::nullopt;
     }
@@ -542,6 +542,83 @@ bool Database::insertDiagnoses(const QStringList& diagnoses) {
     return true;
 }
 
+bool Database::insertMissingDiagnoses(const QStringList& diagnoses) {
+    if (diagnoses.isEmpty()) {
+        return true;
+    }
+
+    QSet<QString> existing;
+    QSqlQuery existingQuery;
+    if (!existingQuery.exec("SELECT name FROM diagnoses")) {
+        qWarning() << "Failed to read diagnoses for sync:" << existingQuery.lastError();
+        return false;
+    }
+    while (existingQuery.next()) {
+        existing.insert(normalizeDiagnosisName(existingQuery.value(0).toString()));
+    }
+
+    QStringList missing;
+    QSet<QString> pending;
+    for (const QString& diagnosis : diagnoses) {
+        const QString trimmed = diagnosis.trimmed();
+        const QString normalized = normalizeDiagnosisName(trimmed);
+        if (normalized.isEmpty() || existing.contains(normalized) || pending.contains(normalized)) {
+            continue;
+        }
+        pending.insert(normalized);
+        missing << trimmed;
+    }
+
+    if (missing.isEmpty()) {
+        return true;
+    }
+
+    struct TransactionGuard {
+        QSqlDatabase& db;
+        bool active;
+        explicit TransactionGuard(QSqlDatabase& d) : db(d), active(db.transaction()) {}
+        ~TransactionGuard() {
+            if (active) {
+                db.rollback();
+            }
+        }
+
+        bool commit() {
+            if (active) {
+                active = false;
+                return db.commit();
+            }
+            return true;
+        }
+    } guard(db);
+
+    if (!guard.active) {
+        qWarning() << "InsertMissingDiagnoses: Failed to start transaction:" << db.lastError();
+        return false;
+    }
+
+    QSqlQuery insertQuery;
+    if (!insertQuery.prepare("INSERT INTO diagnoses(name) VALUES(:name)")) {
+        qWarning() << "Failed to prepare insert missing diagnoses query:" << insertQuery.lastError();
+        return false;
+    }
+
+    for (const QString& diagnosis : missing) {
+        insertQuery.bindValue(":name", diagnosis);
+        if (!insertQuery.exec()) {
+            qWarning() << "Insert missing diagnosis failed:" << insertQuery.lastError();
+            return false;
+        }
+    }
+
+    if (!guard.commit()) {
+        qWarning() << "InsertMissingDiagnoses: Failed to commit transaction:" << db.lastError();
+        return false;
+    }
+
+    return true;
+}
+
 // Check if a diagnosis with the given name exists, ignoring case and whitespace differences.
 bool Database::diagnosisExists(const QString& name) {
     const QString target = normalizeDiagnosisName(name);
@@ -549,7 +626,7 @@ bool Database::diagnosisExists(const QString& name) {
         return false;
     }
 
-    QSqlQuery query;
+    QSqlQuery query(db);
     if (!query.exec("SELECT name FROM diagnoses")) {
         qWarning() << "Failed to execute diagnosis exists query:" << query.lastError();
         return false;
@@ -734,7 +811,7 @@ bool Database::deleteDiagnosis(int id) {
 }
 
 bool Database::saveNewReferral(const NewReferralData& data) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     query.prepare(
         "INSERT INTO referrals (age_category, sex, referred_to, month, year) "
         "VALUES(:age_category, :sex, :referred_to, :month, :year)");
@@ -752,7 +829,7 @@ bool Database::saveNewReferral(const NewReferralData& data) {
 }
 
 ReferralData Database::fetchReferrals(int year, int month) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     query.prepare(
         "SELECT id, age_category, sex, referred_to, month, year FROM referrals "
         "WHERE year=:year AND month=:month ORDER BY referred_to, id");
@@ -777,7 +854,7 @@ ReferralData Database::fetchReferrals(int year, int month) {
 
 int Database::latestRecordedMonth(int year, int maxMonth) {
     const auto latestInTable = [&](const QString& table) {
-        QSqlQuery query;
+        QSqlQuery query(db);
         query.prepare(
             QString("SELECT MAX(month) FROM %1 WHERE year=:year AND month<=:maxMonth").arg(table));
         query.bindValue(":year", year);
@@ -794,7 +871,7 @@ int Database::latestRecordedMonth(int year, int maxMonth) {
 }
 
 bool Database::saveAntenatalVisit(const AntenatalVisit& visit) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     query.prepare(
         "INSERT INTO antenatal_visits (serial_no, client_no, age, date_recorded, anc_visit, "
         "referral_status, ipt_dose, iron, folic_acid, free_llin, syphilis, pmtct_code, art) "
@@ -823,7 +900,7 @@ bool Database::saveAntenatalVisit(const AntenatalVisit& visit) {
 }
 
 AntenatalData Database::fetchAntenatalVisits(int year, int month) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     query.prepare(
         "SELECT id, serial_no, client_no, age, date_recorded, anc_visit, referral_status, "
         "ipt_dose, "
@@ -866,7 +943,7 @@ bool Database::saveMchReport(const MchReportData& report) {
     const QString json =
         QString::fromUtf8(QJsonDocument(mchReportToJson(report)).toJson(QJsonDocument::Compact));
 
-    QSqlQuery existingQuery;
+    QSqlQuery existingQuery(db);
     existingQuery.prepare("SELECT id FROM mch_reports WHERE year=:year AND month=:month");
     existingQuery.bindValue(":year", report.year);
     existingQuery.bindValue(":month", report.month);
@@ -877,7 +954,7 @@ bool Database::saveMchReport(const MchReportData& report) {
     }
 
     if (existingQuery.next()) {
-        QSqlQuery updateQuery;
+        QSqlQuery updateQuery(db);
         updateQuery.prepare("UPDATE mch_reports SET data=:data WHERE id=:id");
         updateQuery.bindValue(":data", json);
         updateQuery.bindValue(":id", existingQuery.value(0).toInt());
@@ -889,7 +966,7 @@ bool Database::saveMchReport(const MchReportData& report) {
         return true;
     }
 
-    QSqlQuery insertQuery;
+    QSqlQuery insertQuery(db);
     insertQuery.prepare(
         "INSERT INTO mch_reports (year, month, data) VALUES (:year, :month, :data)");
     insertQuery.bindValue(":year", report.year);
@@ -904,7 +981,7 @@ bool Database::saveMchReport(const MchReportData& report) {
 }
 
 std::optional<MchReportData> Database::fetchMchReport(int year, int month) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     query.prepare("SELECT data FROM mch_reports WHERE year=:year AND month=:month");
     query.bindValue(":year", year);
     query.bindValue(":month", month);
@@ -932,7 +1009,7 @@ std::optional<MchReportData> Database::fetchMchReport(int year, int month) {
 }
 
 bool Database::deleteHMISRow(int id) {
-    QSqlQuery query;
+    QSqlQuery query(db);
     query.prepare("DELETE FROM hmis WHERE id = :id");
     query.bindValue(":id", id);
 

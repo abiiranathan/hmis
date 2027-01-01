@@ -101,6 +101,9 @@ class DiagnosisClassifier {
     // All report categories matched by a diagnosis (including selected-case helper keys).
     static QStringList categoriesFor(const QString& diagnosis);
     static bool matches(const QString& diagnosis, const QString& categoryKey);
+    // Official HMIS register row labels that a stored diagnosis should be aggregated into.
+    static QStringList hmisDiagnosisRowsFor(const QString& diagnosis,
+                                            const QStringList& standardLabels);
     static QStringList ailmentKeys();
     static QStringList ailmentLabels();
 };

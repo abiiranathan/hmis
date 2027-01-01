@@ -3,6 +3,7 @@
 
 #include <QListWidgetItem>
 #include <QMainWindow>
+#include <QSet>
 #include <QTableWidget>
 #include <QtSql/QSql>
 #include <QtSql/QSqlDatabase>
@@ -39,6 +40,9 @@ class MainWindow : public QMainWindow {
     bool annualReportDirty = true;
     QList<Diagnosis> diagnoses;
     QStringList diagnosisNames;
+    QStringList bundledDiagnosisNames;
+    QStringList standardDiagnosisNames;
+    QSet<QString> standardDiagnosisKeys;
 
     QList<QString> matchingDiagnoses;
     QString diagnosisQuery;
@@ -52,7 +56,7 @@ class MainWindow : public QMainWindow {
     // Holds data for diagnoses per month
     StatsMap diagnosisStats;
 
-    void initializeTableWidget(QTableWidget* w, int rowCount);
+    static void initializeTableWidget(QTableWidget* w, int rowCount);
     void populateAttendances(int year, int month);
     void populateDiagnoses(int year, int month);
     void populateReferrals(int year, int month);
@@ -84,10 +88,11 @@ class MainWindow : public QMainWindow {
     void onPreviousMonth();
     void onNextMonth();
     void onViewRegister();
-    void onExit();
     void toggleHideEmptyHiagnoses(Qt::CheckState state);
     void filterVisibleDiagnoses(const QString& query);
     void applyDiagnosisTableFilters();
+    [[nodiscard]] bool isStandardDiagnosis(const QString& name) const;
+    void toggleExcludeNonStandardDiagnoses(Qt::CheckState state);
     void onViewDiagnoses();
     void onAddDiagnosis();
 };

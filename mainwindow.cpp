@@ -4,8 +4,10 @@
 #include <QDialog>
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QHeaderView>
 #include <QInputDialog>
+#include <QSet>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
@@ -14,6 +16,7 @@
 #include <QSplitter>
 #include <QTabWidget>
 #include <QVBoxLayout>
+#include <array>
 
 #include "./ui_mainwindow.h"
 
@@ -148,9 +151,69 @@ QStringList readDefaultDiagnoses(QWidget* parent) {
     return diagnoses;
 }
 
+QStringList officialRegisterDiagnoses(const QStringList& bundledDiagnoses) {
+    QStringList official;
+    for (const QString& diagnosis : bundledDiagnoses) {
+        // Internal/non-standard diagnoses are appended after the register entries.
+        if (diagnosis.compare("Alcohol use", Qt::CaseInsensitive) == 0) {
+            break;
+        }
+        official << diagnosis;
+    }
+    return official;
+}
+
+QList<Diagnosis> orderDiagnosesForDisplay(const QList<Diagnosis>& stored,
+                                         const QStringList& standardNames) {
+    QHash<QString, Diagnosis> storedByKey;
+    for (const Diagnosis& diagnosis : stored) {
+        storedByKey.insert(diagnosis.name.simplified().toCaseFolded(), diagnosis);
+    }
+
+    QSet<QString> includedKeys;
+    QList<Diagnosis> ordered;
+    for (const QString& standardName : standardNames) {
+        const QString key = standardName.simplified().toCaseFolded();
+        const auto it = storedByKey.constFind(key);
+        if (it == storedByKey.constEnd() || includedKeys.contains(key)) {
+            continue;
+        }
+        ordered << it.value();
+        includedKeys.insert(key);
+    }
+    for (const Diagnosis& diagnosis : stored) {
+        const QString key = diagnosis.name.simplified().toCaseFolded();
+        if (!includedKeys.contains(key)) {
+            ordered << diagnosis;
+            includedKeys.insert(key);
+        }
+    }
+    return ordered;
+}
+
 }  // namespace
 
 void MainWindow::initUI() {
+    const QStringList defaultDiagnoses = readDefaultDiagnoses(this);
+    if (defaultDiagnoses.isEmpty()) {
+        QMessageBox::critical(this, "Error", "No default diagnoses found");
+        qApp->exit(1);
+        return;
+    }
+    bundledDiagnosisNames = defaultDiagnoses;
+    standardDiagnosisNames = officialRegisterDiagnoses(defaultDiagnoses);
+    standardDiagnosisKeys.clear();
+    for (const QString& diagnosis : standardDiagnosisNames) {
+        standardDiagnosisKeys.insert(diagnosis.simplified().toCaseFolded());
+    }
+
+    // Keep existing databases up to date with diagnoses added to the bundled register file.
+    if (!db.insertMissingDiagnoses(defaultDiagnoses)) {
+        QMessageBox::critical(this, "Error", "Unable to sync default diagnoses");
+        qApp->exit(1);
+        return;
+    }
+
     // Populate all diagnoses
     auto storedDiagnoses = db.getAllDiagnoses();
     if (!storedDiagnoses) {
@@ -158,33 +221,15 @@ void MainWindow::initUI() {
         qApp->exit(1);
         return;
     }
-
-    // Store diagnoses in a member variable
-    diagnoses = storedDiagnoses.value();
-    if (diagnoses.isEmpty()) {
-        // Insert default diagnoses
-        if (!db.insertDiagnoses(readDefaultDiagnoses(this))) {
-            QMessageBox::critical(this, "Error", "Unable to insert default diagnoses");
-            qApp->exit(1);
-            return;
-        }
-
-        // Re-fetch diagnoses from the database
-        storedDiagnoses = db.getAllDiagnoses();
-        if (!storedDiagnoses) {
-            QMessageBox::critical(this, "Error", "Unable to fetch diagnoses from the database");
-            qApp->exit(1);
-            return;
-        }
-
-        // Store diagnoses in a member variable
-        diagnoses = storedDiagnoses.value();
-        if (diagnoses.isEmpty()) {
-            QMessageBox::critical(this, "Error", "No diagnoses found in the database");
-            qApp->exit(1);
-            return;
-        }
+    if (storedDiagnoses.value().isEmpty()) {
+        QMessageBox::critical(this, "Error", "No diagnoses found in the database");
+        qApp->exit(1);
+        return;
     }
+
+    // Display bundled diagnoses in the order defined by diagnoses.txt, followed by any
+    // user-added diagnoses that only exist in the database.
+    diagnoses = orderDiagnosesForDisplay(storedDiagnoses.value(), bundledDiagnosisNames);
 
     // Populate the list widget with all diagnoses
     ui->listWidgetAllDiagnoses->clear();
@@ -285,13 +330,16 @@ void MainWindow::connectSignals() {
     connect(ui->btnSaveReferral, &QPushButton::clicked, this, &MainWindow::onSaveReferral);
 
     // Connect menu actions
-    connect(ui->actionExit, &QAction::triggered, this, &MainWindow::onExit);
+    connect(ui->actionExit, &QAction::triggered, qApp, &QCoreApplication::quit);
 
     connect(ui->actionView_Register, &QAction::triggered, this, &MainWindow::onViewRegister);
 
     // Hide empty diagnoses if checked
     connect(ui->checkHideEmpty, &QCheckBox::checkStateChanged, this,
             &MainWindow::toggleHideEmptyHiagnoses);
+
+    connect(ui->checkExcludeNonStandard, &QCheckBox::checkStateChanged, this,
+            &MainWindow::toggleExcludeNonStandardDiagnoses);
 
     // Search diagnosis table by name
     connect(ui->txtFilter, &QLineEdit::textChanged, this, &MainWindow::filterVisibleDiagnoses);
@@ -302,17 +350,20 @@ void MainWindow::connectSignals() {
             &MainWindow::onAddDiagnosis);
 }
 
+bool MainWindow::isStandardDiagnosis(const QString& name) const {
+    return standardDiagnosisKeys.contains(name.simplified().toCaseFolded());
+}
+
 void MainWindow::filterDiagnoses(const QString& query) {
-    if (query.trimmed().isEmpty()) {
-        // Show all diagnoses
-        ui->listWidgetAllDiagnoses->clear();
-        ui->listWidgetAllDiagnoses->addItems(diagnosisNames);
-        return;
-    }
+    const QString trimmedQuery = query.trimmed();
+    const bool excludeNonStandard = ui->checkExcludeNonStandard->isChecked();
 
     matchingDiagnoses = {};
-    foreach (const QString& d, diagnosisNames) {
-        if (d.contains(query, Qt::CaseInsensitive)) {
+    for (const QString& d : diagnosisNames) {
+        if (excludeNonStandard && !isStandardDiagnosis(d)) {
+            continue;
+        }
+        if (trimmedQuery.isEmpty() || d.contains(trimmedQuery, Qt::CaseInsensitive)) {
             matchingDiagnoses.append(d);
         }
     }
@@ -324,6 +375,7 @@ void MainWindow::filterDiagnoses(const QString& query) {
 void MainWindow::applyDiagnosisTableFilters() {
     const QString query = ui->txtFilter->text().trimmed();
     const bool hideEmpty = ui->checkHideEmpty->isChecked();
+    const bool excludeNonStandard = ui->checkExcludeNonStandard->isChecked();
     const int rowCount = ui->tableDiagnoses->rowCount();
     const int columnCount = ui->tableDiagnoses->columnCount();
     const QAbstractItemModel* model = ui->tableDiagnoses->model();
@@ -332,6 +384,7 @@ void MainWindow::applyDiagnosisTableFilters() {
         const QTableWidgetItem* headerItem = ui->tableDiagnoses->verticalHeaderItem(row);
         const QString name = headerItem != nullptr ? headerItem->text().trimmed() : QString();
         const bool matchesSearch = query.isEmpty() || name.contains(query, Qt::CaseInsensitive);
+        const bool excludedStandard = excludeNonStandard && !isStandardDiagnosis(name);
 
         bool isRowEmpty = true;
         if (hideEmpty && matchesSearch) {
@@ -344,12 +397,17 @@ void MainWindow::applyDiagnosisTableFilters() {
             }
         }
 
-        const bool hidden = !matchesSearch || (hideEmpty && isRowEmpty);
+        const bool hidden = !matchesSearch || excludedStandard || (hideEmpty && isRowEmpty);
         ui->tableDiagnoses->setRowHidden(row, hidden);
     }
 }
 
 void MainWindow::toggleHideEmptyHiagnoses(Qt::CheckState /*state*/) {
+    applyDiagnosisTableFilters();
+}
+
+void MainWindow::toggleExcludeNonStandardDiagnoses(Qt::CheckState /*state*/) {
+    filterDiagnoses(ui->lineEdit->text());
     applyDiagnosisTableFilters();
 }
 
@@ -496,12 +554,9 @@ void MainWindow::setDiagnosisTableItem(int row, int column, int number) {
         ui->tableDiagnoses->setItem(row, column, item);
     }
     item->setText(QString::number(number));
-    if (number > 0) {
-        static const QFont boldFont("Arial", 12, QFont::Bold);
-        item->setFont(boldFont);
-    } else {
-        item->setData(Qt::FontRole, QVariant());
-    }
+    QFont cellFont("Arial", 11);
+    cellFont.setBold(number > 0);
+    item->setFont(cellFont);
 }
 
 void MainWindow::populateDiagnoses(int year, int month) {
@@ -510,11 +565,60 @@ void MainWindow::populateDiagnoses(int year, int month) {
     // Copy initial attendance stats map
     auto map = diagnosisStats;
 
+    QHash<QString, QString> displayNameByKey;
+    for (const QString& diagnosis : diagnosisNames) {
+        displayNameByKey.insert(diagnosis.simplified().toCaseFolded(), diagnosis);
+    }
+
+    QHash<QString, QStringList> mappedDiagnosesCache;
     for (const HMISRow& row : rows) {
         const QString ageCategory = hmis105AgeCategory(row.ageCategory);
-        for (const QString& dx : row.diagnoses) {
-            // This will insert missing diagnoses as per std::unordered_map.
-            map[dx][ageCategory][row.sex]++;
+        for (const QString& rawDiagnosis : row.diagnoses) {
+            const QString dx = rawDiagnosis.trimmed();
+            if (dx.isEmpty() || dx.compare("None", Qt::CaseInsensitive) == 0) {
+                continue;
+            }
+            auto cacheIt = mappedDiagnosesCache.find(dx);
+            if (cacheIt == mappedDiagnosesCache.end()) {
+                QStringList mapped =
+                    DiagnosisClassifier::hmisDiagnosisRowsFor(dx, standardDiagnosisNames);
+                for (QString& label : mapped) {
+                    const auto displayIt =
+                        displayNameByKey.constFind(label.simplified().toCaseFolded());
+                    if (displayIt != displayNameByKey.constEnd()) {
+                        label = displayIt.value();
+                    }
+                }
+                cacheIt = mappedDiagnosesCache.insert(dx, mapped);
+            }
+            for (const QString& mapped : cacheIt.value()) {
+                // This will insert missing diagnoses as per std::unordered_map.
+                map[mapped][ageCategory][row.sex]++;
+            }
+        }
+    }
+
+    // Derive the malaria cascade per age group and sex:
+    // tested = suspected + confirmed, confirmed treated = confirmed,
+    // total treated = tested (assume all cases are treated).
+    const QStringList ageCategories = {ZERO_TO_TWENTY_EIGHT_DAYS,
+                                       TWENTY_NINE_DAYS_TO_FOUR_YEARS,
+                                       FIVE_TO_NINE_YEARS,
+                                       TEN_TO_NINETEEN_YEARS,
+                                       TWENTY_YEARS_AND_ABOVE};
+    const QString suspectedMalaria = QStringLiteral("Suspected Malaria (fever)");
+    const QString testedMalaria = QStringLiteral("Malaria Tested (B/S & RDT)");
+    const QString confirmedMalaria = QStringLiteral("Malaria confirmed (B/S & RDT)");
+    const QString confirmedMalariaTreated = QStringLiteral("Confirmed Malaria cases treated");
+    const QString totalMalariaTreated = QStringLiteral("Total malaria cases treated");
+    for (const QString& ageCategory : ageCategories) {
+        for (const Sex& sex : {MALE, FEMALE}) {
+            const int suspected = map[suspectedMalaria][ageCategory][sex];
+            const int confirmed = map[confirmedMalaria][ageCategory][sex];
+            const int tested = suspected + confirmed;
+            map[testedMalaria][ageCategory][sex] = tested;
+            map[confirmedMalariaTreated][ageCategory][sex] = confirmed;
+            map[totalMalariaTreated][ageCategory][sex] = tested;
         }
     }
 
@@ -598,7 +702,7 @@ int hmisAgeCategoryIndex(const QString& category) {
 
 void MainWindow::populateReferrals(int year, int month) {
     const ReferralData referrals = db.fetchReferrals(year, month);
-    QMap<QString, std::array<int, 10>> rows;
+    std::array<int, 10> totals{};
     for (const ReferralRow& referral : referrals) {
         const int ageIndex = hmisAgeCategoryIndex(referral.ageCategory);
         if (ageIndex < 0) {
@@ -615,25 +719,20 @@ void MainWindow::populateReferrals(int year, int month) {
         }
         const auto column =
             (static_cast<std::size_t>(ageIndex) * 2) + static_cast<std::size_t>(sexIndex);
-        rows[referral.referredTo.trimmed()][column]++;
+        totals[column]++;
     }
 
     ui->tableReferrals->clearContents();
-    ui->tableReferrals->setRowCount(static_cast<int>(rows.size()));
-    QStringList destinations;
-    int row = 0;
-    for (auto it = rows.cbegin(); it != rows.cend(); ++it, ++row) {
-        destinations << it.key();
-        for (int col = 0; col < 10; ++col) {
-            const int value = it.value()[static_cast<std::size_t>(col)];
-            auto* item = new QTableWidgetItem(QString::number(value));
-            if (value > 0) {
-                item->setFont(QFont("Arial", 12, QFont::Bold));
-            }
-            ui->tableReferrals->setItem(row, col, item);
+    ui->tableReferrals->setRowCount(1);
+    for (int col = 0; col < 10; ++col) {
+        const int value = totals[static_cast<std::size_t>(col)];
+        auto* item = new QTableWidgetItem(QString::number(value));
+        if (value > 0) {
+            item->setFont(QFont("Arial", 12, QFont::Bold));
         }
+        ui->tableReferrals->setItem(0, col, item);
     }
-    ui->tableReferrals->setVerticalHeaderLabels(destinations);
+    ui->tableReferrals->setVerticalHeaderLabels({QStringLiteral("Referrals from unit")});
 }
 
 void MainWindow::refreshReports() {
@@ -719,8 +818,6 @@ void MainWindow::onDateChanged(const QDate& date) {
     refreshReports();
     updateMonthNavigation();
 }
-
-void MainWindow::onExit() { qApp->quit(); }
 
 void MainWindow::onViewRegister() {
     const QDate date = ui->dateEdit->date();
@@ -949,14 +1046,13 @@ void MainWindow::onViewDiagnoses() {
         return;
     }
 
-    diagnoses = refreshed.value();
+    diagnoses = orderDiagnosesForDisplay(refreshed.value(), bundledDiagnosisNames);
     diagnosisNames.clear();
     for (const Diagnosis& diagnosis : diagnoses) {
         diagnosisNames << diagnosis.name;
     }
 
-    ui->listWidgetAllDiagnoses->clear();
-    ui->listWidgetAllDiagnoses->addItems(diagnosisNames);
+    filterDiagnoses(ui->lineEdit->text());
     ui->listWidgetSelected->clear();
 
     SexMap sexMap;
@@ -1002,7 +1098,7 @@ void MainWindow::onAddDiagnosis() {
     }
     if (db.insertDiagnoses(QStringList{name})) {
         diagnosisNames << name;
-        ui->listWidgetAllDiagnoses->addItem(name);
+        filterDiagnoses(ui->lineEdit->text());
     } else {
         QMessageBox::critical(this, "Error", "Unable to add diagnosis");
     }

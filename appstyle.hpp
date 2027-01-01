@@ -66,13 +66,14 @@ QMenu::separator {
     margin: 4px 6px;
 }
 QToolBar {
-    background-color: #0f766e;
+    background-color: #ffffff;
     border: none;
+    border-bottom: 1px solid #d6e0e8;
     spacing: 4px;
     padding: 4px 8px;
 }
 QToolBar QToolButton {
-    color: #ffffff;
+    color: #334155;
     background-color: transparent;
     border: 1px solid transparent;
     border-radius: 5px;
@@ -80,15 +81,16 @@ QToolBar QToolButton {
     font-weight: 600;
 }
 QToolBar QToolButton:hover {
-    background-color: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.30);
+    color: #0f766e;
+    background-color: #e6f4f1;
+    border-color: #99f6e4;
 }
 QToolBar QToolButton:pressed {
-    background-color: rgba(255, 255, 255, 0.24);
+    background-color: #ccfbf1;
 }
 QToolBar::separator {
     width: 1px;
-    background-color: rgba(255, 255, 255, 0.35);
+    background-color: #d6e0e8;
     margin: 4px 6px;
 }
 
@@ -164,6 +166,11 @@ QPushButton#primaryButton:pressed, QPushButton#btnSave:pressed,
 QPushButton#btnSaveReferral:pressed {
     background-color: #134e4a;
     border-color: #134e4a;
+}
+QPushButton#btnSave, QPushButton#btnReset {
+    padding: 2px 10px;
+    min-height: 14px;
+    font-size: 11px;
 }
 QPushButton#btnDelete {
     color: #b91c1c;

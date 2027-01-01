@@ -16,9 +16,9 @@
 
 ConsultationReportWidget::ConsultationReportWidget(Database& db, QWidget* parent)
     : QWidget(parent), m_db(db) {
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(8, 8, 8, 8);
-    layout->setSpacing(6);
+    m_layout = new QVBoxLayout(this);
+    m_layout->setContentsMargins(8, 8, 8, 8);
+    m_layout->setSpacing(6);
 
     auto* toolbar = new QHBoxLayout();
     m_periodLabel = new QLabel(this);
@@ -27,13 +27,20 @@ ConsultationReportWidget::ConsultationReportWidget(Database& db, QWidget* parent
     toolbar->addWidget(m_periodLabel);
     toolbar->addStretch();
     toolbar->addWidget(m_exportBtn);
-    layout->addLayout(toolbar);
+    m_layout->addLayout(toolbar);
 
     m_view = new QTextBrowser(this);
     m_view->setOpenExternalLinks(false);
-    layout->addWidget(m_view, 1);
+    m_layout->addWidget(m_view, 1);
 
     connect(m_exportBtn, &QPushButton::clicked, this, &ConsultationReportWidget::exportReport);
+}
+
+void ConsultationReportWidget::setReferralWidget(QWidget* widget) {
+    if (widget == nullptr) {
+        return;
+    }
+    m_layout->insertWidget(0, widget);
 }
 
 void ConsultationReportWidget::setPeriod(int year, int month) {

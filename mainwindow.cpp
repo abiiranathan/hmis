@@ -44,6 +44,8 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
     ui->sidebar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     ui->sidebar->setMinimumWidth(220);
     ui->sidebar->setMaximumWidth(QWIDGETSIZE_MAX);
+    ui->verticalLayout->setContentsMargins(6, 6, 6, 6);
+    ui->verticalLayout->setSpacing(4);
 
     auto* rightPanel = new QWidget(ui->frame);
     auto* rightLayout = new QVBoxLayout(rightPanel);
@@ -88,6 +90,8 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
     tabs->addTab(hmisTab, "HMIS 105 Report");
 
     consultationReport = new ConsultationReportWidget(db, tabs);
+    ui->verticalLayout->removeWidget(ui->referralFrame);
+    consultationReport->setReferralWidget(ui->referralFrame);
     tabs->addTab(consultationReport, "Consultation Report");
 
     biAnnualReport = new PeriodReportWidget(db, PeriodReportWidget::Mode::Biannual, tabs);

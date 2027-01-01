@@ -4,7 +4,6 @@
 #include <QFontDatabase>
 #include <QMessageBox>
 #include <QStandardPaths>
-#include "appstyle.hpp"
 #include "mainwindow.hpp"
 
 static QString SqlitePath(const QString& dbName) {
@@ -152,7 +151,6 @@ int main(int argc, char* argv[]) {
 
     // Set application palette and stylesheet
     setPallete(app);
-    app.setStyleSheet(applicationStyleSheet());
 
     Database db;
 

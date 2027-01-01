@@ -849,14 +849,16 @@ void MainWindow::onViewDiagnoses() {
         const int id = idItem->data(Qt::UserRole).toInt();
         const QString oldName = nameItem->text();
 
-        bool ok = false;
-        const QString newName =
-            QInputDialog::getText(&dialog, "Rename Diagnosis", "New diagnosis name:",
-                                  QLineEdit::Normal, oldName, &ok)
-                .trimmed();
-        if (!ok) {
+        QInputDialog renameDialog(&dialog);
+        renameDialog.setWindowTitle("Rename Diagnosis");
+        renameDialog.setLabelText("New diagnosis name:");
+        renameDialog.setInputMode(QInputDialog::TextInput);
+        renameDialog.setTextValue(oldName);
+        renameDialog.resize(450, renameDialog.sizeHint().height());
+        if (renameDialog.exec() != QDialog::Accepted) {
             return;
         }
+        const QString newName = renameDialog.textValue().trimmed();
         if (newName.isEmpty()) {
             QMessageBox::warning(&dialog, "Rename Diagnosis",
                                  "Diagnosis name cannot be empty.");
@@ -977,14 +979,15 @@ void MainWindow::onViewDiagnoses() {
 
 // Open modal to add new diagnosis
 void MainWindow::onAddDiagnosis() {
-    bool accepted = false;
-    const QString name =
-        QInputDialog::getText(this, "Add Diagnosis", "Enter diagnosis name:", QLineEdit::Normal,
-                              QString(), &accepted)
-            .trimmed();
-    if (!accepted) {
+    QInputDialog dialog(this);
+    dialog.setWindowTitle("Add Diagnosis");
+    dialog.setLabelText("Enter diagnosis name:");
+    dialog.setInputMode(QInputDialog::TextInput);
+    dialog.resize(450, dialog.sizeHint().height());
+    if (dialog.exec() != QDialog::Accepted) {
         return;
     }
+    const QString name = dialog.textValue().trimmed();
     if (name.isEmpty()) {
         QMessageBox::warning(this, "Error", "Diagnosis name cannot be empty");
         return;

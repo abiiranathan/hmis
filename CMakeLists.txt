@@ -38,7 +38,6 @@ find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Core Widgets Sql Charts REQUIRED)
 
 set(PROJECT_SOURCES
     CMakeLists.txt
-    appstyle.hpp
     main.cpp
     mainwindow.cpp
     mainwindow.hpp

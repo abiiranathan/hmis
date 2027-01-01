@@ -252,6 +252,7 @@ void AntenatalCareWidget::resetForm() {
     for (auto it = m_fields.begin(); it != m_fields.end(); ++it) {
         const QString& key = it.key();
         QWidget* widget = it.value();
+        
         if (auto* edit = qobject_cast<QLineEdit*>(widget)) {
             edit->clear();
         } else if (auto* combo = qobject_cast<QComboBox*>(widget)) {

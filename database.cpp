@@ -11,7 +11,6 @@
 #include <QSet>
 #include <QStringList>
 #include <algorithm>
-#include <exception>
 #include <utility>
 
 namespace {

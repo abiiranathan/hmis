@@ -31,8 +31,6 @@ namespace {
 
 using ComboOptions = QList<QPair<QString, QString>>;
 
-const QDate kUnsetDate(1900, 1, 1);
-
 ComboOptions yesNoOptions() {
     return {{QStringLiteral("Yes"), QStringLiteral("Yes")},
             {QStringLiteral("No"), QStringLiteral("No")}};

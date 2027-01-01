@@ -77,8 +77,9 @@ QPlainTextEdit* addTextArea(QVBoxLayout* layout, QWidget* parent, const QString&
     return edit;
 }
 
-QGridLayout* makeAgeGrid(QGroupBox* group, const QStringList& labels, QHash<QString, QSpinBox*>& spins,
-                         const QString& keyPrefix, QLabel*& totalLabel, QWidget* parent) {
+QGridLayout* makeAgeGrid(QGroupBox* group, const QStringList& labels,
+                         QHash<QString, QSpinBox*>& spins, const QString& keyPrefix,
+                         QLabel*& totalLabel, QWidget* parent) {
     auto* grid = new QGridLayout(group);
     grid->setHorizontalSpacing(4);
     grid->setVerticalSpacing(4);
@@ -95,7 +96,7 @@ QGridLayout* makeAgeGrid(QGroupBox* group, const QStringList& labels, QHash<QStr
     auto* totalHeader = new QLabel(QStringLiteral("TOTAL"), group);
     totalHeader->setAlignment(Qt::AlignCenter);
     totalHeader->setStyleSheet("font-weight: bold;");
-    grid->addWidget(totalHeader, 0, labels.size() + 1);
+    grid->addWidget(totalHeader, 0, static_cast<int>(labels.size()) + 1);
 
     for (int i = 0; i < labels.size(); ++i) {
         auto* spin = makeSpinBox(parent);
@@ -103,14 +104,13 @@ QGridLayout* makeAgeGrid(QGroupBox* group, const QStringList& labels, QHash<QStr
         spins.insert(QStringLiteral("%1.%2").arg(keyPrefix).arg(i), spin);
     }
     totalLabel = makeValueLabel(parent);
-    grid->addWidget(totalLabel, 1, labels.size() + 1);
+    grid->addWidget(totalLabel, 1, static_cast<int>(labels.size()) + 1);
     return grid;
 }
 
 }  // namespace
 
-MchCareWidget::MchCareWidget(Database& db, QWidget* parent)
-    : QWidget(parent), m_db(db) {
+MchCareWidget::MchCareWidget(Database& db, QWidget* parent) : QWidget(parent), m_db(db) {
     const QDate today = QDate::currentDate();
     m_year = today.year();
     m_month = today.month();
@@ -186,9 +186,9 @@ void MchCareWidget::buildUi() {
 void MchCareWidget::buildFamilyPlanningTab(QWidget* container) {
     auto* layout = static_cast<QVBoxLayout*>(container->layout());
 
-    auto* introEdit = addTextArea(
-        layout, container, QStringLiteral("Report introduction"),
-        QStringLiteral("Leave blank to use the standard introduction."), 56);
+    auto* introEdit =
+        addTextArea(layout, container, QStringLiteral("Report introduction"),
+                    QStringLiteral("Leave blank to use the standard introduction."), 56);
     m_texts.insert("narr.intro", introEdit);
 
     const auto addFormSpin = [&](QFormLayout* form, QWidget* parent, const QString& label,
@@ -226,8 +226,8 @@ void MchCareWidget::buildFamilyPlanningTab(QWidget* container) {
         64);
     m_texts.insert("narr.fp", fpNarrative);
 
-    auto* ancGroup = new QGroupBox("Antenatal Care (extracted from Antenatal Care register)",
-                                   container);
+    auto* ancGroup =
+        new QGroupBox("Antenatal Care (extracted from Antenatal Care register)", container);
     auto* ancLayout = new QVBoxLayout(ancGroup);
     auto* ancForm = new QFormLayout();
     const auto addDerived = [&](const QString& label, const QString& key) {
@@ -255,6 +255,7 @@ void MchCareWidget::buildFamilyPlanningTab(QWidget* container) {
         ancAgeGrid->addWidget(value, 1, i);
         m_labels.insert(QStringLiteral("anc.age.%1").arg(i), value);
     }
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): Qt owns the layout via ancAgeGroup.
     ancLayout->addWidget(ancAgeGroup);
     auto* note = new QLabel(
         "These figures update automatically from records saved in the Antenatal Care tab for the "
@@ -380,7 +381,8 @@ void MchCareWidget::buildImmunizationTab(QWidget* container) {
 
     auto* title = new QLabel("Immunization", card);
     title->setStyleSheet(
-        "font-weight: bold; color: #115e59; font-size: 10pt; border: none; background: transparent;");
+        "font-weight: bold; color: #115e59; font-size: 10pt; border: none; background: "
+        "transparent;");
     cardLayout->addWidget(title);
 
     auto* gridHost = new QWidget(card);
@@ -440,10 +442,8 @@ void MchCareWidget::buildImmunizationTab(QWidget* container) {
             female->setStyleSheet(spinStyle);
             grid->addWidget(male, row, col);
             grid->addWidget(female, row, col + 1);
-            m_spins.insert(
-                QStringLiteral("ycc.imm.%1.%2.male").arg(age).arg(antigen), male);
-            m_spins.insert(
-                QStringLiteral("ycc.imm.%1.%2.female").arg(age).arg(antigen), female);
+            m_spins.insert(QStringLiteral("ycc.imm.%1.%2.male").arg(age).arg(antigen), male);
+            m_spins.insert(QStringLiteral("ycc.imm.%1.%2.female").arg(age).arg(antigen), female);
         }
 
         auto* total = makeValueLabel(gridHost);
@@ -511,11 +511,14 @@ void MchCareWidget::buildScreeningTab(QWidget* container) {
         QString key;
     };
     const QList<ScreeningRowDefinition> rows = {
-        {QStringLiteral("No. of expectant mothers screened for Malaria"), "malaria"},
-        {QStringLiteral("No. of expectant mothers screened for U.T.I"), "uti"},
-        {QStringLiteral("No. of expectant mothers screened for H.I.V"), "hiv"},
-        {QStringLiteral("No. of expectant mothers screened for Anaemia"), "anaemia"},
-        {QStringLiteral("No. of HIV Positive newborns in the reporting period"), "newborn"},
+        {.label = QStringLiteral("No. of expectant mothers screened for Malaria"),
+         .key = "malaria"},
+        {.label = QStringLiteral("No. of expectant mothers screened for U.T.I"), .key = "uti"},
+        {.label = QStringLiteral("No. of expectant mothers screened for H.I.V"), .key = "hiv"},
+        {.label = QStringLiteral("No. of expectant mothers screened for Anaemia"),
+         .key = "anaemia"},
+        {.label = QStringLiteral("No. of HIV Positive newborns in the reporting period"),
+         .key = "newborn"},
     };
 
     for (int row = 0; row < rows.size(); ++row) {
@@ -527,20 +530,20 @@ void MchCareWidget::buildScreeningTab(QWidget* container) {
         for (int col = 0; col < columns.size(); ++col) {
             auto* spin = makeSpinBox(group);
             grid->addWidget(spin, row + 1, col + 1);
-            m_spins.insert(
-                QStringLiteral("screen.%1.%2").arg(rows.at(row).key, columns.at(col)), spin);
+            m_spins.insert(QStringLiteral("screen.%1.%2").arg(rows.at(row).key, columns.at(col)),
+                           spin);
         }
     }
     layout->addWidget(group);
 
-    auto* homeVisit = addTextArea(
-        layout, container, QStringLiteral("Home visit"),
-        QStringLiteral("Enter the home visit narrative for the month."), 100);
+    auto* homeVisit =
+        addTextArea(layout, container, QStringLiteral("Home visit"),
+                    QStringLiteral("Enter the home visit narrative for the month."), 100);
     m_texts.insert("narr.home", homeVisit);
 
-    auto* closing = addTextArea(
-        layout, container, QStringLiteral("Special thanks / closing remarks"),
-        QStringLiteral("Enter closing remarks. One paragraph per line."), 130);
+    auto* closing =
+        addTextArea(layout, container, QStringLiteral("Special thanks / closing remarks"),
+                    QStringLiteral("Enter closing remarks. One paragraph per line."), 130);
     m_texts.insert("narr.closing", closing);
     layout->addStretch();
 }
@@ -552,13 +555,13 @@ void MchCareWidget::connectSignals() {
     connect(m_saveBtn, &QPushButton::clicked, this, &MchCareWidget::saveRecord);
     connect(m_exportBtn, &QPushButton::clicked, this, &MchCareWidget::exportReport);
 
-    for (QSpinBox* spin : std::as_const(m_spins)) {
+    for (QSpinBox const* spin : std::as_const(m_spins)) {
         connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) {
             updateDerivedLabels();
             refreshPreview();
         });
     }
-    for (QPlainTextEdit* edit : std::as_const(m_texts)) {
+    for (QPlainTextEdit const* edit : std::as_const(m_texts)) {
         connect(edit, &QPlainTextEdit::textChanged, this, [this] { refreshPreview(); });
     }
 }
@@ -661,8 +664,8 @@ void MchCareWidget::populateReport(const MchReportData& report) {
 
         for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
             const MchSexCount& count =
-                report.immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(
-                    antigen)];
+                report
+                    .immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(antigen)];
             setSpinValue(QStringLiteral("ycc.imm.%1.%2.male").arg(age).arg(antigen), count.male);
             setSpinValue(QStringLiteral("ycc.imm.%1.%2.female").arg(age).arg(antigen),
                          count.female);
@@ -731,8 +734,8 @@ MchReportData MchCareWidget::collectReport() const {
             .female = spinValue(QStringLiteral("ycc.att.%1.female").arg(age)),
         };
         for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
-            report.immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(
-                antigen)] = {
+            report
+                .immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(antigen)] = {
                 .male = spinValue(QStringLiteral("ycc.imm.%1.%2.male").arg(age).arg(antigen)),
                 .female = spinValue(QStringLiteral("ycc.imm.%1.%2.female").arg(age).arg(antigen)),
             };
@@ -789,8 +792,7 @@ void MchCareWidget::updateDerivedLabels() {
     for (int age = 0; age < kYccAgeGroupCount; ++age) {
         int rowTotal = 0;
         for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
-            const int male =
-                spinValue(QStringLiteral("ycc.imm.%1.%2.male").arg(age).arg(antigen));
+            const int male = spinValue(QStringLiteral("ycc.imm.%1.%2.male").arg(age).arg(antigen));
             const int female =
                 spinValue(QStringLiteral("ycc.imm.%1.%2.female").arg(age).arg(antigen));
             columnMale[static_cast<std::size_t>(antigen)] += male;
@@ -867,10 +869,8 @@ void MchCareWidget::exportReport() {
     m_ancRecords = m_db.fetchAntenatalVisits(m_year, m_month);
     const MchReportData report = buildMchReport(collectReport(), m_ancRecords);
 
-    const QString monthName =
-        QLocale(QLocale::English).monthName(m_month, QLocale::LongFormat);
-    const QString defaultName =
-        QString("MCH_Report_%1_%2.docx").arg(monthName).arg(m_year);
+    const QString monthName = QLocale(QLocale::English).monthName(m_month, QLocale::LongFormat);
+    const QString defaultName = QString("MCH_Report_%1_%2.docx").arg(monthName).arg(m_year);
     QString documentsDir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     if (documentsDir.isEmpty()) {
         documentsDir = QDir::homePath();

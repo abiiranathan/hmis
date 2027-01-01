@@ -128,7 +128,9 @@ MainWindow::MainWindow(Database& conn, QWidget* parent)
 MainWindow::~MainWindow() { delete ui; }
 
 // Read default diagnosis names from resource file
-static QStringList readDefaultDiagnoses(QWidget* parent) {
+namespace {
+
+QStringList readDefaultDiagnoses(QWidget* parent) {
     QFile file(":/diagnoses.txt");
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QMessageBox::critical(parent, "Error", "Unable to open diagnoses file");
@@ -145,6 +147,8 @@ static QStringList readDefaultDiagnoses(QWidget* parent) {
     }
     return diagnoses;
 }
+
+}  // namespace
 
 void MainWindow::initUI() {
     // Populate all diagnoses
@@ -238,8 +242,7 @@ void MainWindow::initUI() {
     ui->tableDiagnoses->verticalHeader()->setMinimumSectionSize(18);
 
     QHeaderView* horizontal_header = ui->tableDiagnoses->horizontalHeader();
-    horizontal_header->setStyleSheet(
-        "QHeaderView::section { font-size: 11px; padding: 0px 2px; }");
+    horizontal_header->setStyleSheet("QHeaderView::section { font-size: 11px; padding: 0px 2px; }");
 
     // create vetical header labels for attendances
     const QStringList vHeaders = {"NEW ATTENDANCE", "RE-ATTENDANCE"};
@@ -569,7 +572,9 @@ void MainWindow::onSaveReferral() {
     }
 }
 
-static int hmisAgeCategoryIndex(const QString& category) {
+namespace {
+
+int hmisAgeCategoryIndex(const QString& category) {
     const QString normalized = hmis105AgeCategory(category);
     if (normalized == "0 - 28 days") {
         return 0;
@@ -588,6 +593,8 @@ static int hmisAgeCategoryIndex(const QString& category) {
     }
     return -1;
 }
+
+}  // namespace
 
 void MainWindow::populateReferrals(int year, int month) {
     const ReferralData referrals = db.fetchReferrals(year, month);
@@ -835,13 +842,13 @@ void MainWindow::onViewDiagnoses() {
 
     bool changed = false;
 
-    const auto renameSelected = [&]() {
+    const auto renameSelected = [&] {
         const int row = table->currentRow();
         if (row < 0) {
             QMessageBox::warning(&dialog, "Rename Diagnosis", "Select a diagnosis to rename.");
             return;
         }
-        QTableWidgetItem* idItem = table->item(row, 0);
+        QTableWidgetItem const* idItem = table->item(row, 0);
         QTableWidgetItem* nameItem = table->item(row, 1);
         if (idItem == nullptr || nameItem == nullptr) {
             return;
@@ -860,8 +867,7 @@ void MainWindow::onViewDiagnoses() {
         }
         const QString newName = renameDialog.textValue().trimmed();
         if (newName.isEmpty()) {
-            QMessageBox::warning(&dialog, "Rename Diagnosis",
-                                 "Diagnosis name cannot be empty.");
+            QMessageBox::warning(&dialog, "Rename Diagnosis", "Diagnosis name cannot be empty.");
             return;
         }
         if (newName == oldName) {
@@ -874,8 +880,7 @@ void MainWindow::onViewDiagnoses() {
                 continue;
             }
             const QTableWidgetItem* other = table->item(i, 1);
-            if (other != nullptr &&
-                other->text().simplified().toCaseFolded() == normalized) {
+            if (other != nullptr && other->text().simplified().toCaseFolded() == normalized) {
                 QMessageBox::warning(&dialog, "Rename Diagnosis",
                                      "A diagnosis with that name already exists.");
                 return;
@@ -892,15 +897,14 @@ void MainWindow::onViewDiagnoses() {
         applyFilter();
     };
 
-    const auto deleteSelected = [&]() {
+    const auto deleteSelected = [&] {
         const int row = table->currentRow();
         if (row < 0) {
-            QMessageBox::warning(&dialog, "Delete Diagnosis",
-                                 "Select a diagnosis to delete.");
+            QMessageBox::warning(&dialog, "Delete Diagnosis", "Select a diagnosis to delete.");
             return;
         }
-        QTableWidgetItem* idItem = table->item(row, 0);
-        QTableWidgetItem* nameItem = table->item(row, 1);
+        QTableWidgetItem const* idItem = table->item(row, 0);
+        QTableWidgetItem const* nameItem = table->item(row, 1);
         if (idItem == nullptr || nameItem == nullptr) {
             return;
         }

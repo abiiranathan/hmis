@@ -14,12 +14,14 @@
 #include <exception>
 #include <utility>
 
-static QString normalizeDiagnosisName(const QString& name) {
+namespace {
+
+QString normalizeDiagnosisName(const QString& name) {
     // Compare case-insensitively and ignore leading/trailing or repeated whitespace.
     return name.simplified().toCaseFolded();
 }
 
-static QString canonicalDiagnosisName(const QString& name) {
+QString canonicalDiagnosisName(const QString& name) {
     QString simplified = name.simplified();
     const QString key = simplified.toCaseFolded();
     static const QHash<QString, QString> aliases = {
@@ -67,6 +69,8 @@ static QString canonicalDiagnosisName(const QString& name) {
     }
     return simplified;
 }
+
+}  // namespace
 
 Database::Database() = default;
 
@@ -205,11 +209,10 @@ void Database::createSchema() {
 
     // Add age to existing antenatal tables (needed by the MCH age breakdown).
     QSqlQuery ageColumnCheck;
-    if (!ageColumnCheck.exec("SELECT age FROM antenatal_visits WHERE 1=0")) {
-        if (!query.exec("ALTER TABLE antenatal_visits ADD COLUMN age INTEGER NOT NULL DEFAULT 0")) {
-            throw std::runtime_error("Error adding age column to antenatal_visits table: " +
-                                     query.lastError().text().toStdString());
-        }
+    if ((!ageColumnCheck.exec("SELECT age FROM antenatal_visits WHERE 1=0")) &&
+        (!query.exec("ALTER TABLE antenatal_visits ADD COLUMN age INTEGER NOT NULL DEFAULT 0"))) {
+        throw std::runtime_error("Error adding age column to antenatal_visits table: " +
+                                 query.lastError().text().toStdString());
     }
 
     const QString mchReportQuery =
@@ -702,7 +705,7 @@ bool Database::deleteDiagnosis(int id) {
         return rollback();
     }
     for (const auto& row : hmisRows) {
-        QStringList parts = row.second.split(dxSeparator);
+        QStringList const parts = row.second.split(dxSeparator);
         QStringList remaining;
         bool changed = false;
         for (const QString& part : parts) {
@@ -822,7 +825,8 @@ bool Database::saveAntenatalVisit(const AntenatalVisit& visit) {
 AntenatalData Database::fetchAntenatalVisits(int year, int month) {
     QSqlQuery query;
     query.prepare(
-        "SELECT id, serial_no, client_no, age, date_recorded, anc_visit, referral_status, ipt_dose, "
+        "SELECT id, serial_no, client_no, age, date_recorded, anc_visit, referral_status, "
+        "ipt_dose, "
         "iron, folic_acid, free_llin, syphilis, pmtct_code, art "
         "FROM antenatal_visits WHERE date_recorded >= :start AND date_recorded < :end "
         "ORDER BY date_recorded, id");
@@ -867,7 +871,8 @@ bool Database::saveMchReport(const MchReportData& report) {
     existingQuery.bindValue(":year", report.year);
     existingQuery.bindValue(":month", report.month);
     if (!existingQuery.exec()) {
-        qWarning() << "Database error while checking MCH report:" << existingQuery.lastError().text();
+        qWarning() << "Database error while checking MCH report:"
+                   << existingQuery.lastError().text();
         return false;
     }
 
@@ -877,7 +882,8 @@ bool Database::saveMchReport(const MchReportData& report) {
         updateQuery.bindValue(":data", json);
         updateQuery.bindValue(":id", existingQuery.value(0).toInt());
         if (!updateQuery.exec()) {
-            qWarning() << "Database error while updating MCH report:" << updateQuery.lastError().text();
+            qWarning() << "Database error while updating MCH report:"
+                       << updateQuery.lastError().text();
             return false;
         }
         return true;
@@ -890,7 +896,8 @@ bool Database::saveMchReport(const MchReportData& report) {
     insertQuery.bindValue(":month", report.month);
     insertQuery.bindValue(":data", json);
     if (!insertQuery.exec()) {
-        qWarning() << "Database error while inserting MCH report:" << insertQuery.lastError().text();
+        qWarning() << "Database error while inserting MCH report:"
+                   << insertQuery.lastError().text();
         return false;
     }
     return true;

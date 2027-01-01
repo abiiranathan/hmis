@@ -191,24 +191,6 @@ QStringList annualSelectedLabels() {
             "Maternal deaths"};
 }
 
-QStringList annualAilmentLabels() {
-    return {"Fevers",
-            "Tested malaria",
-            "Malaria positive",
-            "Cough/cold (not pneumonia)",
-            "Pneumonia",
-            "Screened for TB",
-            "STIs",
-            "UTI",
-            "HTN",
-            "DM",
-            "Skin diseases",
-            "Epilepsy",
-            "CP",
-            "Typhoid",
-            "Dysentery"};
-}
-
 }  // namespace
 
 QString consultationReportHtml(const ConsultationReportData& report) {
@@ -236,7 +218,7 @@ QString annualReportHtml(const PeriodReportData& report) {
     const QString period = report.periodLabel();
     const QString prepared = QDate::currentDate().toString("d MMMM yyyy");
     const QStringList selectedLabels = annualSelectedLabels();
-    const QStringList ailmentLabels = annualAilmentLabels();
+    const QStringList ailmentLabels = DiagnosisClassifier::ailmentLabels();
     const QStringList ageLabels = ConsultationReportData::ageGroupLabels();
 
     QString html = "<html><head>" + css() + "</head><body>";
@@ -448,8 +430,9 @@ QString annualReportHtml(const PeriodReportData& report) {
 
     // 3. Ailments.
     html += "<h3>3. Ailments and cases diagnosed</h3>";
-    html += "<p>The ailment table records 15 line items a month by age group and sex, giving " +
-            number(allAilments) + " line items over " + number(months) + " months.</p>";
+    html += "<p>The ailment table records " + number(static_cast<int>(agg.ailments.size())) +
+            " line items a month by age group and sex, giving " + number(allAilments) +
+            " line items over " + number(months) + " months.</p>";
     html += "<h4>Key findings</h4>";
     if (!ailmentOrder.isEmpty()) {
         QStringList topLines;

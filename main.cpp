@@ -6,13 +6,15 @@
 #include <QStandardPaths>
 #include "mainwindow.hpp"
 
-static QString SqlitePath(const QString& dbName) {
+namespace {
+
+QString SqlitePath(const QString& dbName) {
     const QString homeDir = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     QString dbPath = homeDir + QDir::separator() + dbName;
     return dbPath;
 }
 
-static PostgresOptions loadPostgresOptions() {
+PostgresOptions loadPostgresOptions() {
     const QByteArray dbName = qgetenv("PGDATABASE");
     QByteArray host = qgetenv("PGHOST");
     const QByteArray user = qgetenv("PGUSER");
@@ -47,7 +49,7 @@ static PostgresOptions loadPostgresOptions() {
     return {dbName, user, password, host, portInt};
 }
 
-static MysqlOptions loadMysqlOptions() {
+MysqlOptions loadMysqlOptions() {
     const QByteArray dbName = qgetenv("MYSQL_DATABASE");
     QByteArray host = qgetenv("MYSQL_HOST");
     const QByteArray user = qgetenv("MYSQL_USER");
@@ -82,7 +84,7 @@ static MysqlOptions loadMysqlOptions() {
     return {dbName, user, password, host, portInt};
 }
 
-static ConnOptions loadConnOptions() {
+ConnOptions loadConnOptions() {
     const QByteArray driver = qgetenv("HMIS_DB_DRIVER");
     if (driver.isEmpty() || driver == "sqlite3") {
         return ConnOptions(SqliteOptions(SqlitePath("hmis.sqlite3")));
@@ -96,7 +98,7 @@ static ConnOptions loadConnOptions() {
     throw std::runtime_error("Unknown driver");
 }
 
-static void setPallete(QApplication& app) {
+void setPallete() {
     QPalette palette;
     palette.setColor(QPalette::Window, QColor(238, 243, 247));
     palette.setColor(QPalette::WindowText, QColor(30, 41, 59));
@@ -111,17 +113,19 @@ static void setPallete(QApplication& app) {
     palette.setColor(QPalette::Highlight, QColor(15, 118, 110));
     palette.setColor(QPalette::HighlightedText, Qt::white);
     palette.setColor(QPalette::PlaceholderText, QColor(148, 163, 184));
-    app.setPalette(palette);
+    QApplication::setPalette(palette);
 }
 
+}  // namespace
+
 int main(int argc, char* argv[]) {
-    QApplication app(argc, argv);
-    app.setApplicationName("HMIS");
-    app.setApplicationVersion("2.6.2");
-    app.setOrganizationName("Yo Medical Files (U) Limited");
-    app.setOrganizationDomain("yomedicalfiles.com");
-    app.setApplicationDisplayName("HMIS");
-    app.setQuitOnLastWindowClosed(true);
+    QApplication const app(argc, argv);
+    QApplication::setApplicationName("HMIS");
+    QApplication::setApplicationVersion("2.6.3");
+    QApplication::setOrganizationName("Yo Medical Files (U) Limited");
+    QApplication::setOrganizationDomain("yomedicalfiles.com");
+    QApplication::setApplicationDisplayName("HMIS");
+    QApplication::setQuitOnLastWindowClosed(true);
     QCoreApplication::setAttribute(Qt::AA_DisableSessionManager);
 
     // Initialize resources
@@ -129,8 +133,8 @@ int main(int argc, char* argv[]) {
 
     // Set application style and compact default font.
     // Linux keeps the system font; Windows picks the best available modern UI font.
-    app.setStyle("Fusion");
-    QFont appFont = app.font();
+    QApplication::setStyle("Fusion");
+    QFont appFont = QApplication::font();
     appFont.setPointSize(9);
 #ifdef Q_OS_WIN
     const QStringList preferredFonts = {"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI",
@@ -147,10 +151,10 @@ int main(int argc, char* argv[]) {
         }
     }
 #endif
-    app.setFont(appFont);
+    QApplication::setFont(appFont);
 
     // Set application palette and stylesheet
-    setPallete(app);
+    setPallete();
 
     Database db;
 
@@ -168,5 +172,5 @@ int main(int argc, char* argv[]) {
 
     MainWindow window(db);
     window.showMaximized();
-    return app.exec();
+    return QApplication::exec();
 }

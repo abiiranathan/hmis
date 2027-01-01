@@ -50,8 +50,10 @@ void Register::disableIDColumn() {
     }
 }
 
-static QVector<QPair<QString, int>> getSortedDiagnosisTotals(const StatsMap& dxMap,
-                                                             const QStringList& ageCategories) {
+namespace {
+
+QVector<QPair<QString, int>> getSortedDiagnosisTotals(const StatsMap& dxMap,
+                                                      const QStringList& ageCategories) {
     QVector<QPair<QString, int>> diagnosisTotals;
     for (const auto& dxKey : dxMap.keys()) {
         int totalCount = 0;
@@ -74,9 +76,8 @@ static QVector<QPair<QString, int>> getSortedDiagnosisTotals(const StatsMap& dxM
     return diagnosisTotals;
 }
 
-static QList<AbstractChart*> createDiagnosisCharts(
-    const StatsMap& dxMap, const QStringList& ageCategories,
-    const QVector<QPair<QString, int>>& diagnosisTotals) {
+QList<AbstractChart*> createDiagnosisCharts(const StatsMap& dxMap, const QStringList& ageCategories,
+                                            const QVector<QPair<QString, int>>& diagnosisTotals) {
     QList<AbstractChart*> charts;
     int diagnosisCount = 0;
 
@@ -96,7 +97,7 @@ static QList<AbstractChart*> createDiagnosisCharts(
             }
 
             if (!std::all_of(vecData.begin(), vecData.end(),
-                             [](qreal val) { return val == 0.0; })) {  // NOLINT
+                             [](qreal val) { return val == 0.0; })) {
                 allZero = false;
                 dxChart->addSeries(sex, vecData,
                                    (sex == MALE) ? QColor(Qt::blue) : QColor(Qt::red));
@@ -116,8 +117,8 @@ static QList<AbstractChart*> createDiagnosisCharts(
     return charts;
 }
 
-static QList<AbstractChart*> createAttendanceCharts(const StatsMap& attendanceMap,
-                                                    const QStringList& ageCategories) {
+QList<AbstractChart*> createAttendanceCharts(const StatsMap& attendanceMap,
+                                             const QStringList& ageCategories) {
     QList<AbstractChart*> charts;
 
     for (const auto& key : attendanceMap.keys()) {
@@ -139,8 +140,8 @@ static QList<AbstractChart*> createAttendanceCharts(const StatsMap& attendanceMa
     return charts;
 }
 
-static void layoutCharts(const Ui::Register* ui, const QList<AbstractChart*>& dxCharts,
-                         const QList<AbstractChart*>& attendanceCharts) {
+void layoutCharts(const Ui::Register* ui, const QList<AbstractChart*>& dxCharts,
+                  const QList<AbstractChart*>& attendanceCharts) {
     auto* mainLayout = new QVBoxLayout();
 
     mainLayout->addWidget(new QLabel("Attendance Charts"));
@@ -163,6 +164,8 @@ static void layoutCharts(const Ui::Register* ui, const QList<AbstractChart*>& dx
 
     ui->chartLayout->addLayout(mainLayout, 0, 0);
 }
+
+}  // namespace
 
 void Register::setData(const QList<HMISRow>& tableData) {
     this->data = tableData;
@@ -244,7 +247,9 @@ void Register::buildTableWidget() {
     ui->tableWidget->setHorizontalHeaderLabels(headers);
 }
 
-static bool validateRowData(const QStringList& rowData, QString& error) {
+namespace {
+
+bool validateRowData(const QStringList& rowData, QString& error) {
     //  headers = {"ID", "Patient ID", "Age Category", "Sex", "New Attendance", "Diagnosis"};
     for (const auto& str : rowData) {
         if (str.isEmpty()) {
@@ -278,6 +283,8 @@ static bool validateRowData(const QStringList& rowData, QString& error) {
 
     return true;
 }
+
+}  // namespace
 
 void Register::itemChanged(QTableWidgetItem* item) {
     if (!itemChangeEnabled) {

@@ -121,9 +121,8 @@ QStringList mchAgeGroupLabels() {
 }
 
 QStringList mchYccAgeGroupLabels() {
-    return {QStringLiteral("0 -5 wks"),    QStringLiteral("6 -9 wks"),
-            QStringLiteral("10 -13 wks"),  QStringLiteral("14wks-5mths"),
-            QStringLiteral("6-11mths"),    QStringLiteral("12-18mths"),
+    return {QStringLiteral("0 -5 wks"),    QStringLiteral("6 -9 wks"), QStringLiteral("10 -13 wks"),
+            QStringLiteral("14wks-5mths"), QStringLiteral("6-11mths"), QStringLiteral("12-18mths"),
             QStringLiteral("2yrs-5yrs")};
 }
 
@@ -185,8 +184,7 @@ QJsonObject mchReportToJson(const MchReportData& report) {
     fp.insert(QStringLiteral("iuds"), report.familyPlanning.iuds);
     fp.insert(QStringLiteral("iudRemovals"), report.familyPlanning.iudRemovals);
     fp.insert(QStringLiteral("implantRemovals"), report.familyPlanning.implantRemovals);
-    fp.insert(QStringLiteral("clientsByAge"),
-              ageCountsToJson(report.familyPlanning.clientsByAge));
+    fp.insert(QStringLiteral("clientsByAge"), ageCountsToJson(report.familyPlanning.clientsByAge));
     root.insert(QStringLiteral("familyPlanning"), fp);
 
     QJsonObject maternity;
@@ -261,8 +259,7 @@ MchReportData mchReportFromJson(const QJsonObject& json) {
     report.maternity.referred = maternity.value(QStringLiteral("referred")).toInt();
     report.maternity.deliveredByAge =
         ageCountsFromJson(maternity.value(QStringLiteral("deliveredByAge")));
-    report.maternity.referredCsection =
-        maternity.value(QStringLiteral("referredCsection")).toInt();
+    report.maternity.referredCsection = maternity.value(QStringLiteral("referredCsection")).toInt();
     report.maternity.referredComplications =
         maternity.value(QStringLiteral("referredComplications")).toInt();
     report.maternity.infantsReferred = maternity.value(QStringLiteral("infantsReferred")).toInt();
@@ -280,16 +277,14 @@ MchReportData mchReportFromJson(const QJsonObject& json) {
 
     const QJsonArray yccAttendance = json.value(QStringLiteral("yccAttendance")).toArray();
     for (int i = 0; i < kYccAgeGroupCount && i < yccAttendance.size(); ++i) {
-        report.yccAttendance[static_cast<std::size_t>(i)] =
-            sexCountFromJson(yccAttendance.at(i));
+        report.yccAttendance[static_cast<std::size_t>(i)] = sexCountFromJson(yccAttendance.at(i));
     }
 
     const QJsonArray immunization = json.value(QStringLiteral("immunization")).toArray();
     for (int age = 0; age < kYccAgeGroupCount && age < immunization.size(); ++age) {
         const QJsonArray row = immunization.at(age).toArray();
         for (int antigen = 0; antigen < kMchAntigenCount && antigen < row.size(); ++antigen) {
-            report.immunization[static_cast<std::size_t>(age)]
-                               [static_cast<std::size_t>(antigen)] =
+            report.immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(antigen)] =
                 sexCountFromJson(row.at(antigen));
         }
     }
@@ -314,16 +309,14 @@ QList<MchLabeledCount> mchFamilyPlanningRows(const MchReportData& report) {
          .count = fp.emergencyContraceptives},
         {.label = QStringLiteral("No. of Combined Oral Contraceptive users (COCs)"),
          .count = fp.combinedOral},
-        {.label = QStringLiteral("No. of women 3 months injections"),
-         .count = fp.injections3Month},
+        {.label = QStringLiteral("No. of women 3 months injections"), .count = fp.injections3Month},
         {.label = QStringLiteral("No. of women 3 year implant (Implanon)"),
          .count = fp.implants3Year},
         {.label = QStringLiteral("No. of women 5 year implant (Jadella)"),
          .count = fp.implants5Year},
         {.label = QStringLiteral("No. of women on IUDs"), .count = fp.iuds},
         {.label = QStringLiteral("No. of IUD removals"), .count = fp.iudRemovals},
-        {.label = QStringLiteral("No. of Implant removals(jadella)"),
-         .count = fp.implantRemovals},
+        {.label = QStringLiteral("No. of Implant removals(jadella)"), .count = fp.implantRemovals},
         {.label = QStringLiteral("TOTAL NUMBER OF CLIENTS SERVED"), .count = fp.totalServed()},
     };
 }
@@ -359,7 +352,7 @@ QList<MchLabeledCount> mchMaternityServiceRows(const MchReportData& report) {
 }
 
 QString mchIntroText(const MchReportData& report) {
-    const QString value = report.narratives.intro.trimmed();
+    QString value = report.narratives.intro.trimmed();
     if (!value.isEmpty()) {
         return value;
     }
@@ -369,7 +362,7 @@ QString mchIntroText(const MchReportData& report) {
 }
 
 QString mchFamilyPlanningNarrative(const MchReportData& report) {
-    const QString value = report.narratives.familyPlanning.trimmed();
+    QString value = report.narratives.familyPlanning.trimmed();
     if (!value.isEmpty()) {
         return value;
     }
@@ -381,7 +374,7 @@ QString mchFamilyPlanningNarrative(const MchReportData& report) {
 }
 
 QString mchAntenatalNarrative(const MchReportData& report) {
-    const QString value = report.narratives.antenatal.trimmed();
+    QString value = report.narratives.antenatal.trimmed();
     if (!value.isEmpty()) {
         return value;
     }
@@ -393,7 +386,7 @@ QString mchAntenatalNarrative(const MchReportData& report) {
 }
 
 QString mchMaternitySummary(const MchReportData& report) {
-    const QString value = report.maternity.summary.trimmed();
+    QString value = report.maternity.summary.trimmed();
     if (!value.isEmpty()) {
         return value;
     }
@@ -409,7 +402,7 @@ QString mchMaternitySummary(const MchReportData& report) {
 }
 
 QString mchYccNarrative(const MchReportData& report) {
-    const QString value = report.narratives.ycc.trimmed();
+    QString value = report.narratives.ycc.trimmed();
     if (!value.isEmpty()) {
         return value;
     }
@@ -456,8 +449,9 @@ QString mchReportHtml(const MchReportData& report) {
 
     html += "<h2>ANTENATAL CARE</h2>";
     html += "<p>" + htmlEscaped(mchAntenatalNarrative(report)) + "</p>";
-    html += "<p class=\"note\">ANC counts are extracted automatically from the Antenatal Care "
-            "register for this month.</p>";
+    html +=
+        "<p class=\"note\">ANC counts are extracted automatically from the Antenatal Care "
+        "register for this month.</p>";
     html += R"(<table border="1" cellspacing="0" cellpadding="3" width="100%">)";
     html += "<tr><th>ANTENATAL SERVICE</th><th>NUMBER REGISTERED</th></tr>";
     for (const MchLabeledCount& row : mchAntenatalRows(report)) {
@@ -488,10 +482,10 @@ QString mchReportHtml(const MchReportData& report) {
         html += "<td class=\"num total\">" + paddedCount(arrayTotal(counts)) + "</td></tr>";
     };
     appendAttendanceAgeRow(QStringLiteral("Family planning clients"),
-                          report.familyPlanning.clientsByAge);
+                           report.familyPlanning.clientsByAge);
     appendAttendanceAgeRow(QStringLiteral("Antenatal mothers"), report.anc.mothersByAge);
     appendAttendanceAgeRow(QStringLiteral("Mothers who delivered"),
-                          report.maternity.deliveredByAge);
+                           report.maternity.deliveredByAge);
     html += "</table>";
 
     html += "<h2>MATERNITY SERVICES</h2>";
@@ -535,7 +529,7 @@ QString mchReportHtml(const MchReportData& report) {
     html += R"(<table border="1" cellspacing="0" cellpadding="2" width="100%" class="wide-table">)";
     html += "<tr><th rowspan=\"2\">AGE RANGE</th>";
     for (const QString& label : antigenLabels) {
-        html += "<th colspan=\"2\" style=\"font-size:7pt;\">" + htmlEscaped(label) + "</th>";
+        html += R"(<th colspan="2" style="font-size:7pt;">)" + htmlEscaped(label) + "</th>";
     }
     html += "<th rowspan=\"2\">TOTAL</th></tr><tr>";
     for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
@@ -551,8 +545,8 @@ QString mchReportHtml(const MchReportData& report) {
         int rowTotal = 0;
         for (int antigen = 0; antigen < kMchAntigenCount; ++antigen) {
             const MchSexCount& count =
-                report.immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(
-                    antigen)];
+                report
+                    .immunization[static_cast<std::size_t>(age)][static_cast<std::size_t>(antigen)];
             columnMale[static_cast<std::size_t>(antigen)] += count.male;
             columnFemale[static_cast<std::size_t>(antigen)] += count.female;
             rowTotal += count.total();
@@ -572,7 +566,7 @@ QString mchReportHtml(const MchReportData& report) {
     html += "<td class=\"num\">" + paddedCount(immunizationGrandTotal) + "</td></tr>";
     html += "</table>";
 
-    auto appendScreeningRow = [&html](const QString& label, const MchScreeningRow& row) {
+    auto const appendScreeningRow = [&html](const QString& label, const MchScreeningRow& row) {
         html += "<tr><td>" + htmlEscaped(label) + "</td>";
         html += "<td class=\"num\">" + paddedCount(row.stat) + "</td>";
         html += "<td class=\"num\">" + paddedCount(row.outreach) + "</td>";

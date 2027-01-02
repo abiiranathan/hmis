@@ -607,14 +607,14 @@ void MchCareWidget::stepMonth(int months) {
 }
 
 void MchCareWidget::loadRecord() {
-    MchReportData data;
+    MchReportData report;
     if (const auto saved = m_db.fetchMchReport(m_year, m_month)) {
-        data = *saved;
+        report = *saved;
     }
-    data.year = m_year;
-    data.month = m_month;
+    report.year = m_year;
+    report.month = m_month;
     m_ancRecords = m_db.fetchAntenatalVisits(m_year, m_month);
-    populateReport(data);
+    populateReport(report);
     updateDerivedLabels();
     refreshPreview();
 }
@@ -823,7 +823,7 @@ void MchCareWidget::updateAncLabels(const MchAncSummary& anc) {
             label->setText(QString::number(value));
         }
     };
-    
+
     set("anc.first", anc.firstVisit);
     set("anc.second", anc.secondVisit);
     set("anc.third", anc.thirdVisit);
@@ -850,8 +850,8 @@ void MchCareWidget::showEvent(QShowEvent* event) {
 }
 
 void MchCareWidget::saveRecord() {
-    const MchReportData data = collectReport();
-    if (!m_db.saveMchReport(data)) {
+    const MchReportData report = collectReport();
+    if (!m_db.saveMchReport(report)) {
         QMessageBox::critical(this, "MCH Report",
                               "Unable to save the MCH report.\n" + m_db.getLastError());
         return;

@@ -47,8 +47,8 @@ class MainWindow : public QMainWindow {
     QList<QString> matchingDiagnoses;
     QString diagnosisQuery;
 
-    int currentYear;
-    int currentMonth;
+    int currentYear = 0;
+    int currentMonth = 0;
 
     // Holds data for attandances
     StatsMap attendanceStats;
@@ -62,6 +62,7 @@ class MainWindow : public QMainWindow {
     void populateReferrals(int year, int month);
     void refreshReports();
     void refreshVisibleReport();
+    void reloadDiagnosesFromDatabase();
     void connectSignals();
     void updateMonthNavigation();
 

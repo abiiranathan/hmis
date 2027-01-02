@@ -153,18 +153,6 @@ QStringList readDefaultDiagnoses(QWidget* parent) {
     return diagnoses;
 }
 
-QStringList officialRegisterDiagnoses(const QStringList& bundledDiagnoses) {
-    QStringList official;
-    for (const QString& diagnosis : bundledDiagnoses) {
-        // Internal/non-standard diagnoses are appended after the register entries.
-        if (diagnosis.compare("Alcohol use", Qt::CaseInsensitive) == 0) {
-            break;
-        }
-        official << diagnosis;
-    }
-    return official;
-}
-
 QList<Diagnosis> orderDiagnosesForDisplay(const QList<Diagnosis>& stored,
                                           const QStringList& standardNames) {
     QHash<QString, Diagnosis> storedByKey;
@@ -203,7 +191,7 @@ void MainWindow::initUI() {
         return;
     }
     bundledDiagnosisNames = defaultDiagnoses;
-    standardDiagnosisNames = officialRegisterDiagnoses(defaultDiagnoses);
+    standardDiagnosisNames = defaultDiagnoses;
     standardDiagnosisKeys.clear();
     for (const QString& diagnosis : standardDiagnosisNames) {
         standardDiagnosisKeys.insert(diagnosis.simplified().toCaseFolded());
@@ -452,7 +440,7 @@ void MainWindow::onSave() {
     }
 
     // Fields must in declaration order in C++, unlike in C
-    const NewHMISData data = {
+    const NewHMISData hmisRow = {
         .ageCategory = ageCategory,
         .sex = sex,
         .newAttendance = newAttendance,
@@ -462,7 +450,7 @@ void MainWindow::onSave() {
         .year = selectedDate.year(),
     };
 
-    if (db.saveNewRow(data)) {
+    if (db.saveNewRow(hmisRow)) {
         // Reset form
         onResetForm();
 
@@ -626,28 +614,28 @@ void MainWindow::populateDiagnoses(int year, int month) {
         }
     }
 
-    // Add stanadard diagnoses
+    // Add standard diagnoses, resetting counts that are absent in this month.
     ui->tableDiagnoses->setUpdatesEnabled(false);
     for (int row = 0; row < diagnosisNames.size(); row++) {
         const QString dx = diagnosisNames[row];
-        if (!map.contains(dx)) {
-            continue;
-        }
+        const auto dxMap = map.value(dx);
+        const auto valueFor = [&dxMap](const QString& category, const Sex& sex) {
+            return dxMap.value(category).value(sex, 0);
+        };
+        setDiagnosisTableItem(row, 0, valueFor(ZERO_TO_TWENTY_EIGHT_DAYS, MALE));
+        setDiagnosisTableItem(row, 1, valueFor(ZERO_TO_TWENTY_EIGHT_DAYS, FEMALE));
 
-        setDiagnosisTableItem(row, 0, map[dx][ZERO_TO_TWENTY_EIGHT_DAYS][MALE]);
-        setDiagnosisTableItem(row, 1, map[dx][ZERO_TO_TWENTY_EIGHT_DAYS][FEMALE]);
+        setDiagnosisTableItem(row, 2, valueFor(TWENTY_NINE_DAYS_TO_FOUR_YEARS, MALE));
+        setDiagnosisTableItem(row, 3, valueFor(TWENTY_NINE_DAYS_TO_FOUR_YEARS, FEMALE));
 
-        setDiagnosisTableItem(row, 2, map[dx][TWENTY_NINE_DAYS_TO_FOUR_YEARS][MALE]);
-        setDiagnosisTableItem(row, 3, map[dx][TWENTY_NINE_DAYS_TO_FOUR_YEARS][FEMALE]);
+        setDiagnosisTableItem(row, 4, valueFor(FIVE_TO_NINE_YEARS, MALE));
+        setDiagnosisTableItem(row, 5, valueFor(FIVE_TO_NINE_YEARS, FEMALE));
 
-        setDiagnosisTableItem(row, 4, map[dx][FIVE_TO_NINE_YEARS][MALE]);
-        setDiagnosisTableItem(row, 5, map[dx][FIVE_TO_NINE_YEARS][FEMALE]);
+        setDiagnosisTableItem(row, 6, valueFor(TEN_TO_NINETEEN_YEARS, MALE));
+        setDiagnosisTableItem(row, 7, valueFor(TEN_TO_NINETEEN_YEARS, FEMALE));
 
-        setDiagnosisTableItem(row, 6, map[dx][TEN_TO_NINETEEN_YEARS][MALE]);
-        setDiagnosisTableItem(row, 7, map[dx][TEN_TO_NINETEEN_YEARS][FEMALE]);
-
-        setDiagnosisTableItem(row, 8, map[dx][TWENTY_YEARS_AND_ABOVE][MALE]);
-        setDiagnosisTableItem(row, 9, map[dx][TWENTY_YEARS_AND_ABOVE][FEMALE]);
+        setDiagnosisTableItem(row, 8, valueFor(TWENTY_YEARS_AND_ABOVE, MALE));
+        setDiagnosisTableItem(row, 9, valueFor(TWENTY_YEARS_AND_ABOVE, FEMALE));
     }
     ui->tableDiagnoses->setUpdatesEnabled(true);
 
@@ -662,7 +650,7 @@ void MainWindow::onSaveReferral() {
     }
 
     const QDate selectedDate = ui->dateEdit->date();
-    const NewReferralData data = {
+    const NewReferralData referralRow = {
         .ageCategory = ui->comboBoxReferralCategory->currentText(),
         .sex = ui->comboBoxReferralSex->currentText(),
         .referredTo = referredTo,
@@ -670,7 +658,7 @@ void MainWindow::onSaveReferral() {
         .year = selectedDate.year(),
     };
 
-    if (db.saveNewReferral(data)) {
+    if (db.saveNewReferral(referralRow)) {
         ui->lineEditReferredTo->clear();
         populateReferrals(selectedDate.year(), selectedDate.month());
         refreshReports();
@@ -831,6 +819,7 @@ void MainWindow::onViewRegister() {
     const HMISData rows = db.fetchHMISData(year, month);
 
     auto* registerDialog = new Register(&db, year, month, this);
+    registerDialog->setAttribute(Qt::WA_DeleteOnClose);
 
     registerDialog->setData(rows);
     registerDialog->showMaximized();
@@ -1081,10 +1070,12 @@ void MainWindow::onViewDiagnoses() {
 
     dialog.exec();
 
-    if (!changed) {
-        return;
+    if (changed) {
+        reloadDiagnosesFromDatabase();
     }
+}
 
+void MainWindow::reloadDiagnosesFromDatabase() {
     const auto refreshed = db.getAllDiagnoses();
     if (!refreshed) {
         QMessageBox::critical(this, "Error", "Unable to refresh diagnoses from the database");
@@ -1142,8 +1133,7 @@ void MainWindow::onAddDiagnosis() {
         return;
     }
     if (db.insertDiagnoses(QStringList{name})) {
-        diagnosisNames << name;
-        filterDiagnoses(ui->lineEdit->text());
+        reloadDiagnosesFromDatabase();
     } else {
         QMessageBox::critical(this, "Error", "Unable to add diagnosis");
     }

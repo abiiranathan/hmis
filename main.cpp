@@ -26,8 +26,8 @@ PostgresOptions loadPostgresOptions() {
     }
 
     int portInt = 5432;
-    if (port.isEmpty()) {
-        bool ok;
+    if (!port.isEmpty()) {
+        bool ok = false;
         const int newPort = port.toInt(&ok);
         if (ok) {
             portInt = newPort;
@@ -121,7 +121,7 @@ void setPallete() {
 int main(int argc, char* argv[]) {
     QApplication const app(argc, argv);
     QApplication::setApplicationName("HMIS");
-    QApplication::setApplicationVersion("2.7.0");
+    QApplication::setApplicationVersion("2.7.1");
     QApplication::setOrganizationName("Yo Medical Files (U) Limited");
     QApplication::setOrganizationDomain("yomedicalfiles.com");
     QApplication::setApplicationDisplayName("HMIS");

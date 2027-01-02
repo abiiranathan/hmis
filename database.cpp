@@ -357,7 +357,7 @@ HMISData Database::fetchHMISData(int year, int month) {
             row.year = query.value(3).toInt();
             row.sex = query.value(4).toString();
             row.newAttendance = query.value(5).toString();
-            row.diagnoses = query.value(6).toString().split(dxSeparator);
+            row.diagnoses = query.value(6).toString().split(dxSeparator, Qt::SkipEmptyParts);
             row.ipNumber = query.value(7).toString();
             rows << row;
         }
@@ -411,31 +411,31 @@ bool Database::saveNewRow(const NewHMISData& data) {
     return true;
 }
 
-// Latest Ip Number
+// Next Ip Number
 QString Database::nextIPNumber(int year, int month) {
     QSqlQuery query(db);
-    QString ipNumber;
-
-    query.prepare(
-        "SELECT ip_number FROM hmis WHERE year=:year AND month=:month "
-        "ORDER BY id DESC LIMIT 1");
+    query.prepare("SELECT ip_number FROM hmis WHERE year=:year AND month=:month");
     query.bindValue(":year", year);
     query.bindValue(":month", month);
 
-    if (query.exec() && query.next()) {
-        ipNumber = query.value(0).toString();
-        if (!ipNumber.isEmpty()) {
-            bool ok;
-            int ipNumberInt = ipNumber.toInt(&ok);
-            if (ok) {
-                ipNumberInt++;  // Increment
-                // Format with leading zeros
-                ipNumber = QString("%1").arg(ipNumberInt, 3, 10, QChar('0'));
+    bool hasAnyRows = false;
+    int maxIpNumber = 0;
+    if (query.exec()) {
+        while (query.next()) {
+            hasAnyRows = true;
+            const QString ipNumber = query.value(0).toString().trimmed();
+            bool ok = false;
+            const int value = ipNumber.toInt(&ok);
+            if (ok && value > maxIpNumber) {
+                maxIpNumber = value;
             }
         }
     }
 
-    return ipNumber;
+    if (!hasAnyRows) {
+        return {};
+    }
+    return QString("%1").arg(maxIpNumber + 1, 3, 10, QChar('0'));
 }
 
 bool Database::updateHMISRow(const HMISRow& data) {
@@ -598,7 +598,8 @@ bool Database::insertMissingDiagnoses(const QStringList& diagnoses) {
 
     QSqlQuery insertQuery;
     if (!insertQuery.prepare("INSERT INTO diagnoses(name) VALUES(:name)")) {
-        qWarning() << "Failed to prepare insert missing diagnoses query:" << insertQuery.lastError();
+        qWarning() << "Failed to prepare insert missing diagnoses query:"
+                   << insertQuery.lastError();
         return false;
     }
 

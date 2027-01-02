@@ -32,18 +32,18 @@ class BarChart : public AbstractChart {
      * @brief Creates a bar chart with the specified set name, title, and x-axis labels.
      * @param setName Name of the bar set
      * @param chartTitle Title of the chart
-     * @param xLabels Labels for the x-axis categories
+     * @param categories Labels for the x-axis categories
      */
-    BarChart(QString chartTitle, const QStringList& xLabels)
+    BarChart(QString chartTitle, const QStringList& categories)
         : chart(new QChart()),
           axisX(new QBarCategoryAxis(chart)),
           axisY(new QValueAxis(chart)),
           chartView(new QChartView(chart)),
           title(std::move(chartTitle)),
-          xLabels(xLabels) {
+          xLabels(categories) {
         chart->setTitle(title);
 
-        axisX->append(xLabels);
+        axisX->append(categories);
         chart->addAxis(axisX, Qt::AlignBottom);
 
         chart->addAxis(axisY, Qt::AlignLeft);

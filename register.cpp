@@ -8,12 +8,12 @@
 #include "charts.hpp"
 #include "register.hpp"
 
-Register::Register(Database* db, int year, int month, QWidget* parent)
-    : QMainWindow(parent), ui(new Ui::Register), m_db(db), year(year), month(month) {
+Register::Register(Database* db, int yearValue, int monthValue, QWidget* parent)
+    : QMainWindow(parent), ui(new Ui::Register), m_db(db), year(yearValue), month(monthValue) {
     ui->setupUi(this);
     this->setWindowTitle("HMIS Register");
     this->setMinimumSize(QSize(1200, 700));
-    
+
     headers = {"ID", "Patient ID", "Age Category", "Sex", "New Attendance", "Diagnosis"};
 
     connect(ui->comboBoxSearch, &QComboBox::currentIndexChanged, this,
@@ -24,12 +24,12 @@ Register::Register(Database* db, int year, int month, QWidget* parent)
     ui->search->setPlaceholderText("Search by Patient ID or Diagnosis");
 
     // format month with leading zero
-    QString monthStr = QString::number(month);
-    if (month < 10) {
+    QString monthStr = QString::number(monthValue);
+    if (monthValue < 10) {
         monthStr = "0" + monthStr;
     }
 
-    ui->registerLabel->setText("HMIS REGISTER: " + monthStr + "/" + QString::number(year));
+    ui->registerLabel->setText("HMIS REGISTER: " + monthStr + "/" + QString::number(yearValue));
     itemChangeEnabled = false;
 }
 
@@ -322,13 +322,20 @@ void Register::itemChanged(QTableWidgetItem* item) {
             return;
         }
 
-        // Add diagnoses to file if they don't exit
+        QStringList diagnoses;
+        for (const QString& part : rowData[5].split(',', Qt::SkipEmptyParts)) {
+            const QString diagnosis = part.trimmed();
+            if (!diagnosis.isEmpty()) {
+                diagnoses << diagnosis;
+            }
+        }
+        // Add diagnoses to file if they don't exist
         const HMISRow hmisRow = {
             .id = rowData[0].toInt(),
             .ageCategory = rowData[2],
             .sex = rowData[3],
             .newAttendance = rowData[4],
-            .diagnoses = rowData[5].split(","),
+            .diagnoses = diagnoses,
             .ipNumber = rowData[1],
             .year = 0,   // we are not updating the year
             .month = 0,  // we are not updating the month

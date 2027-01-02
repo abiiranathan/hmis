@@ -393,7 +393,7 @@ void RegisterEntryDialog::submitRows() {
     int failedRow = -1;
     for (const PendingRow& row : pending) {
         const QString ipNumber = QString::number(nextIpValue).rightJustified(ipWidth, QChar('0'));
-        const NewHMISData data = {
+        const NewHMISData hmisRow = {
             .ageCategory = row.ageCategory,
             .sex = row.sex,
             .newAttendance = row.attendance,
@@ -402,7 +402,7 @@ void RegisterEntryDialog::submitRows() {
             .month = m_month,
             .year = m_year,
         };
-        if (!m_db.saveNewRow(data)) {
+        if (!m_db.saveNewRow(hmisRow)) {
             failedRow = row.tableRow;
             break;
         }

@@ -7,5 +7,6 @@
         <file>icons/toggle-on.png</file>
         <file>icons/theme.png</file>
         <file>diagnoses.txt</file>
+        <file>diagnosis_aliases.tsv</file>
     </qresource>
 </RCC>

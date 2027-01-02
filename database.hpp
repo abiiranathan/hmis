@@ -7,8 +7,6 @@
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
-#include <utility>
-#include <variant>
 
 #include "AntenatalVisit.hpp"
 #include "HMISRow.hpp"

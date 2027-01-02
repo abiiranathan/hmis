@@ -823,6 +823,7 @@ void MchCareWidget::updateAncLabels(const MchAncSummary& anc) {
             label->setText(QString::number(value));
         }
     };
+    
     set("anc.first", anc.firstVisit);
     set("anc.second", anc.secondVisit);
     set("anc.third", anc.thirdVisit);

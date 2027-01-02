@@ -7,13 +7,13 @@
 
 #include "charts.hpp"
 #include "register.hpp"
-#include "reportengine.hpp"
 
 Register::Register(Database* db, int year, int month, QWidget* parent)
     : QMainWindow(parent), ui(new Ui::Register), m_db(db), year(year), month(month) {
     ui->setupUi(this);
     this->setWindowTitle("HMIS Register");
     this->setMinimumSize(QSize(1200, 700));
+    
     headers = {"ID", "Patient ID", "Age Category", "Sex", "New Attendance", "Diagnosis"};
 
     connect(ui->comboBoxSearch, &QComboBox::currentIndexChanged, this,

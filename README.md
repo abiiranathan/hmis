@@ -19,6 +19,9 @@ If you are interested in a complete hospital system, check out **[Eclinic HMS](h
 - [x] Full monthly MCH report (family planning, ANC, maternity, YCC, immunization, screening and narrative sections) with DOCX export
 - [x] Use **sqlite3**, **mysql** or **postgresql** databases.
 - [x] Ready to use Installers for the Windows x64 and Linux x64 app image.
+- [x] Experimental LLM register import: capture the two halves of a split register with a phone
+  on the same network, extract age/sex/attendance/diagnosis with OpenCode Go, map diagnoses to
+  the standard HMIS 105 list, review, and import.
 
 ## Installation:
 1. Download the latest installer for windows from the releases page at https://github.com/abiiranathan/hmis/releases or the linux archive that contains the .AppImage.
@@ -58,6 +61,27 @@ On archlinux, install with:
 ```bash
 sudo pacman -S fuse2
 ```
+
+### Experimental LLM register import
+The experimental register import sends the captured register photos to the **OpenCode Go**
+OpenAI-compatible vision API. By default it uses model `gpt-5.6-luna`; the endpoint and model
+can be changed from **LLM Settings…** inside the import dialog, or with the environment
+variables `HMIS_LLM_API_URL`, `HMIS_LLM_MODEL`, and `HMIS_LLM_REASONING_EFFORT` (default
+`none` for lower cost).
+
+The API key is taken from `HMIS_LLM_API_KEY`, `OPENCODE_API_KEY`, `OPENCODE_GO_API_KEY`, or an
+existing OpenCode CLI login (`~/.local/share/opencode/opencode.db`). You can also enter a key in
+**LLM Settings…**.
+
+From **Menu → Import Register (OCR)…** you can select a left/single photo and an optional right
+photo, or click **Capture from Phone…** and scan the QR code from a phone on the same Wi-Fi
+network (the capture server uses fixed port `45337`, so the firewall rule only needs to be
+allowed once). Register photos are sent to the configured LLM endpoint, so only use an endpoint
+approved for the patient data you are handling. Extracted rows are shown for review before
+import; reviews can correct age category, sex, attendance status, or the mapped diagnosis, and
+unchecked rows are skipped. Diagnosis mapping uses the LLM's chosen standard diagnoses plus
+`diagnosis_aliases.tsv` and fuzzy matching against `diagnoses.txt`; unmatched diagnoses are left
+empty and flagged rather than guessed.
    
 ## Database configuration
 HMIS supports 3 database drivers.

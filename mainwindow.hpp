@@ -88,6 +88,8 @@ class MainWindow : public QMainWindow {
     void onPreviousMonth();
     void onNextMonth();
     void onViewRegister();
+    void onImportRegisterOcr();
+    void onRegisterEntry();
     void toggleHideEmptyHiagnoses(Qt::CheckState state);
     void filterVisibleDiagnoses(const QString& query);
     void applyDiagnosisTableFilters();

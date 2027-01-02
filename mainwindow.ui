@@ -571,6 +571,8 @@
      <string>Menu</string>
     </property>
     <addaction name="actionView_Register"/>
+    <addaction name="actionRegister_Entry"/>
+    <addaction name="actionImport_Register_OCR"/>
     <addaction name="actionExit"/>
    </widget>
    <widget class="QMenu" name="menuDiagnoses">
@@ -616,6 +618,8 @@
     <bool>false</bool>
    </attribute>
    <addaction name="actionView_Register"/>
+   <addaction name="actionRegister_Entry"/>
+   <addaction name="actionImport_Register_OCR"/>
    <addaction name="actionView_All_Diagnoses"/>
    <addaction name="actionRegister_New_Diagnosis"/>
    <addaction name="separator"/>
@@ -631,6 +635,22 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+R</string>
+   </property>
+  </action>
+  <action name="actionRegister_Entry">
+   <property name="text">
+    <string>Register Entry</string>
+   </property>
+   <property name="toolTip">
+    <string>Enter up to 13 register rows in a table</string>
+   </property>
+  </action>
+  <action name="actionImport_Register_OCR">
+   <property name="text">
+    <string>Import Register (OCR)…</string>
+   </property>
+   <property name="toolTip">
+    <string>Import rows from photos of the register</string>
    </property>
   </action>
   <action name="actionExit">

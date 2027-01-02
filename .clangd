@@ -11,4 +11,18 @@ Diagnostics:
   Suppress:
     # Qt global QString constants intentionally initialize at startup.
     - "bugprone-throwing-static-initialization"
+
+---
+# Keep vendored code out of project-wide clangd analysis.
+If:
+  PathMatch:
+    - ".*/third_party/.*"
+Index:
+  Background: Skip
+Diagnostics:
+  ClangTidy:
+    Remove:
+      - "*"
+  Suppress:
+    - "*"
 ...

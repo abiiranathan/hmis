@@ -1,0 +1,268 @@
+# Free-text register diagnosis to standard HMIS 105 diagnosis aliases.
+# Format: <alias><TAB><standard diagnosis name from diagnoses.txt>
+# Lines starting with # and blank lines are ignored.
+malaria	Suspected Malaria (fever)
+suspected malaria	Suspected Malaria (fever)
+fever	Suspected Malaria (fever)
+malaria tested	Suspected Malaria (fever)
+malaria rdt	Suspected Malaria (fever)
+rdt positive malaria	Suspected Malaria (fever)
+malaria confirmed	Malaria confirmed (B/S & RDT)
+confirmed malaria	Confirmed Malaria cases treated
+malaria treated	Confirmed Malaria cases treated
+total malaria	Total malaria cases treated
+afp	Acute Flaccid Paralysis
+animal bite	Animal Bites (suspected rabies)
+dog bite	Animal Bites (suspected rabies)
+rabies suspected	Animal Bites (suspected rabies)
+cholera	Cholera
+dysentery	Dysentery
+guinea worm	Guinea Worm
+measles	Measles
+bacterial meningitis	Bacterial Meningitis
+meningitis	Other types of meningitis
+neonatal tetanus	Neonatal tetanus
+tetanus	Neonatal tetanus
+plague	Plague
+yellow fever	Yellow Fever
+viral haemorrhagic fever	Other Viral Haemorrhagic Fevers
+sari	Severe Acute Respiratory Infection (SARI)
+severe acute respiratory infection	Severe Acute Respiratory Infection (SARI)
+aefi	Adverse Events Following Immunization (AEFI) - Non Serious
+aefi serious	Adverse Events Following Immunization (AEFI) - Serious
+typhoid	Typhoid Fever
+typhoid fever	Typhoid Fever
+rr tb	Rifampicin resistant TB cases
+rifampicin resistant tb	Rifampicin resistant TB cases
+influenza like illness	Other Emerging infectious Diseases e.g. Influenza like Illness (ILI), SARS
+ili	Other Emerging infectious Diseases e.g. Influenza like Illness (ILI), SARS
+covid	Covid-19
+covid 19	Covid-19
+covid19	Covid-19
+diarrhoea	Diarrhoea - Acute
+diarrhea	Diarrhoea - Acute
+acute diarrhoea	Diarrhoea - Acute
+acute diarrhea	Diarrhoea - Acute
+persistent diarrhoea	Diarrhoea - Persistent
+persistent diarrhea	Diarrhoea - Persistent
+urethral discharge	Urethral discharges
+urethral discharges	Urethral discharges
+genital ulcer	Genital ulcers
+genital ulcers	Genital ulcers
+sti	Other Sexually Transmitted Infections
+sexually transmitted infection	Other Sexually Transmitted Infections
+uti	Urinary Tract Infections (UTI)
+urinary tract infection	Urinary Tract Infections (UTI)
+urinary tract infections	Urinary Tract Infections (UTI)
+worms	Intestinal Worms
+intestinal worms	Intestinal Worms
+helminths	Intestinal Worms
+cough or cold	Cough or cold - No pneumonia
+cough	Cough or cold - No pneumonia
+cold	Cough or cold - No pneumonia
+no pneumonia	Cough or cold - No pneumonia
+pneumonia	Pneumonia
+severe pneumonia	Severe Pneumonia
+skin disease	Skin Diseases
+skin diseases	Skin Diseases
+skin infection	Skin Diseases
+tetanus over 28 days	Tetanus (over 28 days)
+sleeping sickness	Sleeping sickness
+pid	Pelvic Inflammatory Disease (PID)
+pelvic inflammatory disease	Pelvic Inflammatory Disease (PID)
+brucellosis	Brucellosis
+ssi	Surgical Site Infections(SSI)
+surgical site infection	Surgical Site Infections(SSI)
+neonatal sepsis	Neonatal Sepsis (0-7days)
+neonatal jaundice	Neonatal Jaundice
+other neonatal conditions	Other Neonatal Conditions
+sickle cell anaemia	Sickle Cell Anaemia - Known
+sickle cell anemia	Sickle Cell Anaemia - Known
+sickle cell disease	Sickle Cell Anaemia - Known
+dvt	Deep Vein Thrombosis (DVT)
+deep vein thrombosis	Deep Vein Thrombosis (DVT)
+dental caries	Dental Caries
+tooth decay	Dental Caries
+gingivitis	Gingivitis
+oral lesions	HIV-Oral lesions
+hiv oral lesions	HIV-Oral lesions
+otitis media	Otitis media acute and chronic
+ear infection	Otitis media acute and chronic
+mastoiditis	Mastoiditis
+hearing loss	Hearing loss
+rhinitis	Rhinitis
+sinusitis	Sinusitis
+epistaxis	Epistaxis
+nose bleeding	Epistaxis
+tonsillitis	Tonsillitis
+vertigo	Vertigo
+tinnitus	Tinnitus
+allergic conjunctivitis	Allergic conjunctivitis
+bacterial conjunctivitis	Bacterial Conjunctivitis
+conjunctivitis	Bacterial Conjunctivitis
+cataract	Operable Cataract (< 6/60)
+glaucoma	Glaucoma
+trachoma	Trachoma
+vitamin a deficiency	Vitamin A Deficiency
+blindness	Blindness
+schizophrenia	Schizophrenia
+bipolar disorder	Bipolar Affective Disorder
+depression	Major Depressive Disorder
+major depression	Major Depressive Disorder
+anxiety	Anxiety - Generalized anxiety Disorder
+alcohol use	Alcohol Use Disorders
+alcohol use disorder	Alcohol Use Disorders
+epilepsy	Epilepsy - Known
+seizures	Epilepsy - Known
+convulsions	Epilepsy - Known
+parkinson disease	Parkinson's disease
+dementia	Dementia
+coma	Persons in Coma / Emergency Care
+down syndrome	Down Syndrome (DS)
+cerebral palsy	CP/PM/LD
+learning disability	Learning Disability
+anorexia	Eating disorders (anorexia, Bulimia, other feeding)
+bulimia	Eating disorders (anorexia, Bulimia, other feeding)
+eating disorder	Eating disorders (anorexia, Bulimia, other feeding)
+asthma	Asthma - Known
+asthma new	Asthma - New
+asthma known	Asthma - Known
+copd	Chronic Obstructive Pulmonary Disease (COPD) - Known
+chronic obstructive pulmonary disease	Chronic Obstructive Pulmonary Disease (COPD) - Known
+cervical cancer	Cervical Cancer
+prostate cancer	Prostate Cancer
+breast cancer	Breast Cancer
+lung cancer	Lung Cancer
+liver cancer	Liver Cancer
+colon cancer	Colon Cancer
+kaposi sarcoma	Kaposis Sarcoma
+kaposis sarcoma	Kaposis Sarcoma
+cancer	Other Cancers
+stroke	Stroke/ CardiovascularAccident(CVA)
+cva	Stroke/ CardiovascularAccident(CVA)
+hypertension	Hypertension - Known
+high blood pressure	Hypertension - Known
+htn	Hypertension - Known
+heart failure	Heart failure
+ischaemic heart disease	Ischemic Heart Diseases
+ischemic heart disease	Ischemic Heart Diseases
+rheumatic heart disease	Rheumatic Heart Diseases
+congenital heart disease	Congenital Heart Diseases
+acute kidney injury	Acute Kidney injury
+aki	Acute Kidney injury
+glomerulonephritis	Acute glomerulonephritis
+nephrotic syndrome	Nephrotic syndrome
+uncomplicated uti	Uncomplicated UTI
+complicated uti	Complicated UTI
+liver cirrhosis	Liver Cirrhosis
+cirrhosis	Liver Cirrhosis
+liver abscess	Liver Abscess
+hepatitis a	Hepatitis A
+hepatitis b	Hepatitis B
+hepatitis c	Hepatitis C
+hepatitis d	Hepatitis D
+hepatitis e	Hepatitis E
+hepatitis	Hepatitis B
+diabetes	Diabetes mellitus - Known - Type 2
+diabetes mellitus	Diabetes mellitus - Known - Type 2
+dm	Diabetes mellitus - Known - Type 2
+diabetes type 1	Diabetes mellitus - Known - Type 1
+diabetes type 2	Diabetes mellitus - Known - Type 2
+thyroid disease	Thyroid Disease
+jaw injury	Jaw injuries
+gbv injury	injuries due to Gender based violence
+gender based violence	injuries due to Gender based violence
+trauma	Injuries (Trauma due to other causes)
+injury	Injuries (Trauma due to other causes)
+road traffic accident	Injuries (Trauma due to other causes)
+rta	Injuries (Trauma due to other causes)
+animal bite domestic	Animal bites - Domestic
+animal bite wild	Animal bites - Wild
+snake bite	Snake bites
+insect bite	Insect bites
+tooth extraction	Tooth extractions
+tooth filling	Dental Fillings
+minor operation	Other Minor Operations
+leishmaniasis	Leishmaniasis
+filariasis	Lymphatic Filariasis (Lympoedema)
+schistosomiasis	Intestinal Schistosomiasis
+bilharzia	Intestinal Schistosomiasis
+onchocerciasis	Onchocerciasis
+abortion	Abortions due to other causes
+miscarriage	Abortions due to other causes
+malaria in pregnancy	Malaria in pregnancy
+high blood pressure in pregnancy	High blood pressure in pregnancy
+diabetes in pregnancy	Diabetes in Pregnancy
+obstructed labour	Obstructed labour
+obstructed labor	Obstructed labour
+puerperal sepsis	Puerperal sepsis
+postpartum psychosis	Psychosis of Postpartum onset
+postpartum haemorrhage	Haemorrhage related to pregnancy (PPH)
+pph	Haemorrhage related to pregnancy (PPH)
+aph	Haemorrhage related to pregnancy (APH)
+ante partum haemorrhage	Haemorrhage related to pregnancy (APH)
+tb	Pulmonary Tuberculosis (PTB)
+pulmonary tuberculosis	Pulmonary Tuberculosis (PTB)
+ptb	Pulmonary Tuberculosis (PTB)
+extrapulmonary tb	Extra-Pulmonary TB
+extra pulmonary tb	Extra-Pulmonary TB
+peptic ulcer	Peptic Ulcer Disease
+pud	Peptic Ulcer Disease
+antenatal care	Antenatal Care
+anc	Antenatal Care
+immunisation	Immunization
+immunization	Immunization
+obstetric scan	Obstetric Scan
+abdominal scan	Abdominal Scan
+postnatal care	Postnatal care
+pnc	Postnatal care
+septicaemia	Septicaemia
+septicemia	Septicaemia
+cholecystitis	Cholecystitis
+medical checkup	Medical Checkup
+checkup	Medical Checkup
+menorrhagia	Menorrhagia
+normal pregnancy	Normal Pregnancy
+normal labour	Normal Labour
+normal labor	Normal Labour
+pharyngitis	Pharyngitis
+bronchiolitis	Bronchiolitis
+vaginal candidiasis	Vaginal Candidiasis
+candidiasis	Vaginal Candidiasis
+lumbago	Lumbago
+low back pain	Lumbago
+migraine	Migraine
+superficial mass	Superficial masses
+bph	BPH
+benign prostatic hyperplasia	BPH
+arthritis	Arthritis
+circumcision	Circumcission
+family planning	Family Planning
+contraception	Family Planning
+threatened abortion	Threatened Abortion
+gonorrhoea	Gonorrhoea
+gonorrhea	Gonorrhoea
+vaginal discharge	Vaginal discharge
+cervicitis	Cervicitis
+bacterial vaginosis	Bacterial vaginosis
+syphilis	Syphilis
+herpes	Herpes simplex
+herpes simplex	Herpes simplex
+urti	Upper Respiratory Tract Infection
+upper respiratory tract infection	Upper Respiratory Tract Infection
+lrti	Lower respiratory tract infection
+lower respiratory tract infection	Lower respiratory tract infection
+hyperglycaemia	Hyperglycemia
+hyperglycemia	Hyperglycemia
+anaemia	Anaemia
+anemia	Anaemia
+type 2 diabetes mellitus	Diabetes mellitus - Known - Type 2
+type 2 diabetes	Diabetes mellitus - Known - Type 2
+t2dm	Diabetes mellitus - Known - Type 2
+dm type 2	Diabetes mellitus - Known - Type 2
+secondary hypertension	Hypertension - Known
+gastritis	Gastro-Intestinal Disorders (non-Infective)
+allergic cough	Cough or cold - No pneumonia
+check up	Medical Checkup
+check-up	Medical Checkup
+family planning related intermenstrual bleeding	Family Planning

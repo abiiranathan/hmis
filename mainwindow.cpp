@@ -7,12 +7,12 @@
 #include <QHash>
 #include <QHeaderView>
 #include <QInputDialog>
-#include <QSet>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSet>
 #include <QSplitter>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -26,6 +26,8 @@
 #include "mchcare.hpp"
 #include "periodreports.hpp"
 #include "register.hpp"
+#include "registerentrydialog.hpp"
+#include "registerimportdialog.hpp"
 
 MainWindow::MainWindow(Database& conn, QWidget* parent)
     : QMainWindow(parent), ui(new Ui::MainWindow), db(conn) {
@@ -164,7 +166,7 @@ QStringList officialRegisterDiagnoses(const QStringList& bundledDiagnoses) {
 }
 
 QList<Diagnosis> orderDiagnosesForDisplay(const QList<Diagnosis>& stored,
-                                         const QStringList& standardNames) {
+                                          const QStringList& standardNames) {
     QHash<QString, Diagnosis> storedByKey;
     for (const Diagnosis& diagnosis : stored) {
         storedByKey.insert(diagnosis.name.simplified().toCaseFolded(), diagnosis);
@@ -296,8 +298,9 @@ void MainWindow::initUI() {
     // Set vertical headers for all diagnoses
     ui->tableDiagnoses->setVerticalHeaderLabels(diagnosisNames);
 
-    // Set current age category
+    // Set current defaults
     ui->comboBoxCategory->setCurrentText(TWENTY_YEARS_AND_ABOVE);
+    ui->comboBoxNewAttendance->setCurrentText(YES);
     ui->comboBoxReferralCategory->setCurrentText(TWENTY_YEARS_AND_ABOVE);
     ui->comboBoxReferralSex->setCurrentText(FEMALE);
 
@@ -333,6 +336,9 @@ void MainWindow::connectSignals() {
     connect(ui->actionExit, &QAction::triggered, qApp, &QCoreApplication::quit);
 
     connect(ui->actionView_Register, &QAction::triggered, this, &MainWindow::onViewRegister);
+    connect(ui->actionImport_Register_OCR, &QAction::triggered, this,
+            &MainWindow::onImportRegisterOcr);
+    connect(ui->actionRegister_Entry, &QAction::triggered, this, &MainWindow::onRegisterEntry);
 
     // Hide empty diagnoses if checked
     connect(ui->checkHideEmpty, &QCheckBox::checkStateChanged, this,
@@ -601,10 +607,8 @@ void MainWindow::populateDiagnoses(int year, int month) {
     // Derive the malaria cascade per age group and sex:
     // tested = suspected + confirmed, confirmed treated = confirmed,
     // total treated = tested (assume all cases are treated).
-    const QStringList ageCategories = {ZERO_TO_TWENTY_EIGHT_DAYS,
-                                       TWENTY_NINE_DAYS_TO_FOUR_YEARS,
-                                       FIVE_TO_NINE_YEARS,
-                                       TEN_TO_NINETEEN_YEARS,
+    const QStringList ageCategories = {ZERO_TO_TWENTY_EIGHT_DAYS, TWENTY_NINE_DAYS_TO_FOUR_YEARS,
+                                       FIVE_TO_NINE_YEARS, TEN_TO_NINETEEN_YEARS,
                                        TWENTY_YEARS_AND_ABOVE};
     const QString suspectedMalaria = QStringLiteral("Suspected Malaria (fever)");
     const QString testedMalaria = QStringLiteral("Malaria Tested (B/S & RDT)");
@@ -844,6 +848,47 @@ void MainWindow::onViewRegister() {
     }
 
     registerDialog->plotData(dxMap, attendanceMap);
+}
+
+void MainWindow::onRegisterEntry() {
+    const QDate date = ui->dateEdit->date();
+    const int year = date.year();
+    const int month = date.month();
+    RegisterEntryDialog dialog(db, standardDiagnosisNames, year, month, this);
+    connect(&dialog, &RegisterEntryDialog::rowsSaved, this, [this](int savedYear, int savedMonth) {
+        populateAttendances(savedYear, savedMonth);
+        populateDiagnoses(savedYear, savedMonth);
+        populateReferrals(savedYear, savedMonth);
+        refreshReports();
+        const QString nextIP = db.nextIPNumber(savedYear, savedMonth);
+        if (!nextIP.isEmpty()) {
+            ui->IPN->setText(nextIP);
+        }
+        statusBar()->showMessage("Saved register rows", 5000);
+    });
+    dialog.exec();
+}
+
+void MainWindow::onImportRegisterOcr() {
+    const QDate date = ui->dateEdit->date();
+    RegisterImportDialog dialog(db, standardDiagnosisNames, date.year(), date.month(), this);
+    dialog.exec();
+    if (!dialog.savedAnyRows()) {
+        return;
+    }
+
+    const int year = date.year();
+    const int month = date.month();
+    populateAttendances(year, month);
+    populateDiagnoses(year, month);
+    populateReferrals(year, month);
+    refreshReports();
+
+    const QString nextIP = db.nextIPNumber(year, month);
+    if (!nextIP.isEmpty()) {
+        ui->IPN->setText(nextIP);
+    }
+    statusBar()->showMessage("Imported register rows successfully", 5000);
 }
 
 void MainWindow::diagnosisQueryChanged(const QString& query) { filterDiagnoses(query); }

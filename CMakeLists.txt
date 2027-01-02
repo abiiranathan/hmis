@@ -33,8 +33,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(QT NAMES Qt6 Qt5 COMPONENTS Core Widgets Sql Charts REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Core Widgets Sql Charts REQUIRED)
+find_package(QT NAMES Qt6 Qt5 COMPONENTS Core Widgets Sql Charts Network REQUIRED)
+find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Core Widgets Sql Charts Network REQUIRED)
 
 set(PROJECT_SOURCES
     CMakeLists.txt
@@ -73,6 +73,18 @@ set(PROJECT_SOURCES
     docxwriter.hpp
     docxwriter.cpp
     charts.hpp
+    registerocr.hpp
+    registerocr.cpp
+    llmocr.hpp
+    llmocr.cpp
+    registercaptureserver.hpp
+    registercaptureserver.cpp
+    registerimportdialog.hpp
+    registerimportdialog.cpp
+    registerentrydialog.hpp
+    registerentrydialog.cpp
+    third_party/qrcodegen/qrcodegen.hpp
+    third_party/qrcodegen/qrcodegen.cpp
     Icon.rc
 )
 
@@ -92,11 +104,14 @@ else()
     endif()
 endif()
 
+target_include_directories(HMIS PRIVATE third_party/qrcodegen)
+
 target_link_libraries(HMIS PRIVATE 
     Qt${QT_VERSION_MAJOR}::Core 
     Qt${QT_VERSION_MAJOR}::Widgets 
     Qt${QT_VERSION_MAJOR}::Sql
     Qt${QT_VERSION_MAJOR}::Charts
+    Qt${QT_VERSION_MAJOR}::Network
 )
 
 set_target_properties(HMIS PROPERTIES

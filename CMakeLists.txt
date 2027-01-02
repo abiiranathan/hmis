@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.30)
 
-project(HMIS VERSION 2.6.5 LANGUAGES CXX)
+project(HMIS VERSION 2.7.0 LANGUAGES CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
